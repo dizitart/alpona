@@ -1,0 +1,1062 @@
+//! The window: state, background work and actions. Pages are drawn in `pages`.
+use crate::{cli, map};
+use alpona_core::clean::Action;
+use alpona_core::{
+    apps::{self, App as Installed, Startup},
+    clean::*,
+    dupes, human,
+    list::Kind,
+    rules::{self, Found},
+    scan::{Scan, Tree},
+    system::{self, Volume},
+};
+use gpui::{prelude::*, *};
+use std::{
+    cell::Cell,
+    collections::{BTreeMap, HashSet},
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
+    },
+    time::{Duration, Instant},
+};
+
+mod pages;
+#[cfg(feature = "shots")]
+pub mod shots;
+#[cfg(test)]
+mod tests;
+
+actions!(alpona, [Quit, NextStop, PrevStop, Look]);
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Page {
+    Map,
+    Smart,
+    Large,
+    Dupes,
+    Apps,
+    Startup,
+    Care,
+    History,
+}
+
+pub const PAGES: [(Page, &str); 8] = [
+    (Page::Map, "Disk map"),
+    (Page::Smart, "Smart Scan"),
+    (Page::Large, "Large and old"),
+    (Page::Dupes, "Duplicates"),
+    (Page::Apps, "Apps"),
+    (Page::Startup, "Startup items"),
+    (Page::Care, "Maintenance"),
+    (Page::History, "History"),
+];
+
+/// Work that runs away from the window's thread.
+#[derive(Default)]
+pub enum Load<T> {
+    #[default]
+    None,
+    Busy,
+    Ready(T),
+}
+impl<T> Load<T> {
+    pub fn get(&self) -> Option<&T> {
+        if let Load::Ready(t) = self {
+            Some(t)
+        } else {
+            None
+        }
+    }
+}
+
+pub struct Review {
+    pub plan: Load<Plan>,
+    pub running: bool,
+    pub done: Arc<AtomicU64>,
+    pub outcomes: Option<Vec<Outcome>>,
+}
+
+pub struct Big {
+    pub path: PathBuf,
+    pub size: u64,
+    /// The later of last opened and last changed.
+    pub used: i64,
+}
+
+pub struct Ui {
+    home: PathBuf,
+    data: PathBuf,
+    focus: FocusHandle,
+    search_focus: FocusHandle,
+    page: Page,
+    /// While set, nothing in this window can change the disk.
+    dry: bool,
+    access: bool,
+    still: bool,
+    volumes: Vec<Volume>,
+    scan: Option<Arc<Scan>>,
+    scanned: Option<Volume>,
+    started: Instant,
+    at: u32,
+    rows: Vec<u32>,
+    cursor: usize,
+    list: UniformListScrollHandle,
+    query: String,
+    arcs: Rc<Vec<map::Arc>>,
+    dark: bool,
+    hover: Option<map::What>,
+    zoom: Option<(map::Zoom, Instant)>,
+    map_bounds: Rc<Cell<Bounds<Pixels>>>,
+    picked: BTreeMap<PathBuf, (Pick, u64)>,
+    junk: Load<Vec<Found>>,
+    open_rules: HashSet<String>,
+    large: Vec<Big>,
+    min_size: u64,
+    min_days: i64,
+    dupes: Load<Vec<dupes::Group>>,
+    dupes_stop: Arc<AtomicBool>,
+    dupes_read: Arc<AtomicU64>,
+    apps: Load<Vec<Installed>>,
+    app: Option<usize>,
+    /// The app on show is running, so none of its files may be chosen.
+    app_busy: bool,
+    parts: Load<Vec<(Pick, u64)>>,
+    startup: Load<Vec<Startup>>,
+    snapshots: usize,
+    task: Option<(&'static str, Load<Result<String, String>>)>,
+    history: Vec<Record>,
+    review: Option<Review>,
+    note: Option<String>,
+}
+
+pub fn open() {
+    gpui_platform::application().run(|cx: &mut App| {
+        cx.bind_keys([
+            KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("tab", NextStop, None),
+            KeyBinding::new("shift-tab", PrevStop, None),
+            KeyBinding::new("cmd-y", Look, None),
+        ]);
+        cx.on_action(|_: &Quit, cx| cx.quit());
+        cx.set_menus([Menu::new("Alpona").items([MenuItem::action("Quit Alpona", Quit)])]);
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
+        let bounds = Bounds::centered(None, size(px(1180.), px(780.)), cx);
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(940.), px(620.))),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Alpona".into()),
+                    appears_transparent: true,
+                    traffic_light_position: Some(point(px(16.), px(18.))),
+                }),
+                ..Default::default()
+            },
+            |window, cx| {
+                let ui = cx.new(|cx| Ui::new(alpona_core::home(), cli::data_dir(), window, cx));
+                ui.update(cx, |ui, cx| ui.follow_appearance(window, cx));
+                ui
+            },
+        )
+        .detach();
+        cx.activate(true);
+    });
+}
+
+fn reduced_motion() -> bool {
+    let out = std::process::Command::new("/usr/bin/defaults")
+        .args(["read", "com.apple.universalaccess", "reduceMotion"])
+        .output();
+    out.is_ok_and(|o| o.stdout.starts_with(b"1"))
+}
+
+impl Ui {
+    pub fn new(home: PathBuf, data: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        Self {
+            dry: !data.join("dry-run-off").exists(),
+            access: system::full_disk_access(),
+            still: cx.reduce_motion() || reduced_motion(),
+            volumes: system::volumes(),
+            history: history(&data.join("history.jsonl")),
+            home,
+            data,
+            focus,
+            search_focus: cx.focus_handle(),
+            page: Page::Map,
+            scan: None,
+            scanned: None,
+            started: Instant::now(),
+            at: 0,
+            rows: vec![],
+            cursor: 0,
+            list: UniformListScrollHandle::new(),
+            query: String::new(),
+            arcs: Rc::default(),
+            dark: is_dark(window),
+            hover: None,
+            zoom: None,
+            map_bounds: Rc::default(),
+            picked: BTreeMap::new(),
+            junk: Load::None,
+            open_rules: HashSet::new(),
+            large: vec![],
+            min_size: 50_000_000,
+            min_days: 0,
+            dupes: Load::None,
+            dupes_stop: Arc::default(),
+            dupes_read: Arc::default(),
+            apps: Load::None,
+            app: None,
+            app_busy: false,
+            parts: Load::None,
+            startup: Load::None,
+            snapshots: 0,
+            task: None,
+            review: None,
+            note: None,
+        }
+    }
+
+    fn follow_appearance(&self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.observe_window_appearance(window, |ui, window, cx| {
+            ui.dark = is_dark(window);
+            ui.relayout();
+            cx.notify();
+        })
+        .detach();
+        // Full Disk Access is granted in System Settings, so look again on return.
+        cx.observe_window_activation(window, |ui, _, cx| {
+            ui.access = system::full_disk_access();
+            cx.notify();
+        })
+        .detach();
+    }
+
+    /// Runs `work` in the background, then `then` here.
+    fn later<T: Send + 'static>(
+        &self,
+        cx: &mut Context<Self>,
+        work: impl FnOnce() -> T + Send + 'static,
+        then: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
+    ) {
+        let job = cx.background_spawn(async move { work() });
+        cx.spawn(async move |ui, cx| {
+            let t = job.await;
+            ui.update(cx, |ui, cx| {
+                then(ui, t, cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    // ------------------------------------------------------------ scanning
+
+    fn scan_volume(&mut self, v: Volume, cx: &mut Context<Self>) {
+        self.stop_scan();
+        let scan = match Scan::new(&v.path) {
+            Ok(s) => s,
+            Err(e) => {
+                self.note = Some(format!("{} cannot be scanned: {e}", v.name));
+                return cx.notify();
+            }
+        };
+        self.scan = Some(scan.clone());
+        self.scanned = Some(v);
+        self.started = Instant::now();
+        (self.at, self.cursor, self.hover) = (0, 0, None);
+        self.query.clear();
+        self.large.clear();
+        self.relayout();
+        let run = scan.clone();
+        // Its own thread: the scan waits on its workers, and background tasks must not.
+        std::thread::spawn(move || run.run());
+        cx.spawn(async move |ui, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(100))
+                    .await;
+                let done = scan.done.load(Relaxed);
+                let go = ui.update(cx, |ui, cx| {
+                    if !ui.scan.as_ref().is_some_and(|s| Arc::ptr_eq(s, &scan)) {
+                        return false;
+                    }
+                    ui.relayout();
+                    if done {
+                        ui.scan_finished(cx);
+                    }
+                    cx.notify();
+                    !done
+                });
+                if !go.unwrap_or(false) {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn scan_finished(&mut self, cx: &mut Context<Self>) {
+        self.refresh_large();
+        let Some(scan) = self.scan.clone() else {
+            return;
+        };
+        self.later(
+            cx,
+            || system::snapshots().len(),
+            |ui, n, _| ui.snapshots = n,
+        );
+        // Smart Scan ran beside the disk scan; build folders need the finished tree.
+        if self.junk.get().is_some() {
+            self.find_projects(scan, cx);
+        }
+    }
+
+    fn stop_scan(&mut self) {
+        if let Some(s) = &self.scan {
+            s.cancel.store(true, Relaxed);
+        }
+    }
+
+    fn scanning(&self) -> bool {
+        self.scan.as_ref().is_some_and(|s| !s.done.load(Relaxed))
+    }
+
+    /// Used space that the scan did not find. Known only for a whole disk that is fully scanned.
+    fn hidden(&self, tree: &Tree) -> u64 {
+        match (&self.scanned, self.scanning()) {
+            (Some(v), false) if v.total > 0 => {
+                (v.total - v.free).saturating_sub(tree.nodes[0].size)
+            }
+            _ => 0,
+        }
+    }
+
+    fn relayout(&mut self) {
+        let Some(scan) = &self.scan else { return };
+        let tree = scan.tree();
+        let hidden = if self.at == 0 { self.hidden(&tree) } else { 0 };
+        let arcs = map::layout(&tree, self.at, hidden, self.dark);
+        self.rows = if self.query.is_empty() {
+            map::sorted(&tree, self.at)
+        } else {
+            let q = self.query.to_lowercase();
+            let mut v: Vec<u32> = (1..tree.nodes.len() as u32)
+                .filter(|&i| {
+                    tree.nodes[i as usize].size > 0
+                        && tree.nodes[i as usize]
+                            .name
+                            .to_string_lossy()
+                            .to_lowercase()
+                            .contains(&q)
+                })
+                .collect();
+            v.sort_by_key(|&c| std::cmp::Reverse(tree.nodes[c as usize].size));
+            v.truncate(500);
+            v
+        };
+        drop(tree);
+        self.arcs = Rc::new(arcs);
+        self.cursor = self.cursor.min(self.rows.len().saturating_sub(1));
+    }
+
+    fn go(&mut self, id: u32, cx: &mut Context<Self>) {
+        let Some(scan) = self.scan.clone() else {
+            return;
+        };
+        let (dir, up) = {
+            let t = scan.tree();
+            (
+                t.nodes[id as usize].kind == Kind::Dir,
+                t.nodes[self.at as usize].parent,
+            )
+        };
+        if !dir || id == self.at {
+            return;
+        }
+        let arc_of = |arcs: &[map::Arc], id| {
+            arcs.iter()
+                .find(|a| a.what == map::What::Node(id))
+                .map(|a| (a.a0, a.a1))
+        };
+        let old = self.at;
+        let into = arc_of(&self.arcs, id);
+        self.at = id;
+        (self.cursor, self.hover) = (0, None);
+        self.query.clear();
+        self.relayout();
+        let span = if id == up {
+            arc_of(&self.arcs, old).map(|s| (s, false))
+        } else {
+            into.map(|s| (s, true))
+        };
+        self.zoom = span.filter(|_| !self.still).map(|((a0, a1), into)| {
+            (
+                map::Zoom {
+                    a0,
+                    a1,
+                    into,
+                    t: 0.,
+                },
+                Instant::now(),
+            )
+        });
+        if id == up {
+            self.cursor = self.rows.iter().position(|&r| r == old).unwrap_or(0);
+        }
+        self.list
+            .scroll_to_item(self.cursor, ScrollStrategy::Center);
+        cx.notify();
+    }
+
+    fn up(&mut self, cx: &mut Context<Self>) {
+        let parent = self
+            .scan
+            .as_ref()
+            .map(|s| s.tree().nodes[self.at as usize].parent);
+        if let Some(p) = parent.filter(|_| self.at != 0) {
+            self.go(p, cx);
+        }
+    }
+
+    fn node_path(&self, id: u32) -> Option<(PathBuf, u64)> {
+        let t = self.scan.as_ref()?.tree();
+        Some((t.path(id), t.nodes[id as usize].size))
+    }
+
+    // ------------------------------------------------------------ choosing
+
+    fn toggle(&mut self, pick: Pick, size: u64, cx: &mut Context<Self>) {
+        if self.picked.remove(&pick.path).is_none() {
+            if let Some(why) = protected(&pick.path, &self.home) {
+                self.note = Some(format!("{} stays. {why}.", pick.path.display()));
+            } else {
+                self.picked.insert(pick.path.clone(), (pick, size));
+            }
+        }
+        cx.notify();
+    }
+
+    fn toggle_node(&mut self, id: u32, cx: &mut Context<Self>) {
+        if let Some((path, size)) = self.node_path(id) {
+            self.toggle(Pick::chosen(path), size, cx);
+        }
+    }
+
+    fn set_all(&mut self, picks: Vec<(Pick, u64)>, on: bool, cx: &mut Context<Self>) {
+        for (p, size) in picks {
+            if on {
+                self.picked.insert(p.path.clone(), (p, size));
+            } else {
+                self.picked.remove(&p.path);
+            }
+        }
+        cx.notify();
+    }
+
+    fn picked_size(&self) -> u64 {
+        // An item inside another chosen folder must not count twice.
+        let mut last: Option<&PathBuf> = None;
+        let mut sum = 0;
+        for (p, (_, size)) in &self.picked {
+            if !last.is_some_and(|l| p.starts_with(l)) {
+                sum += size;
+                last = Some(p);
+            }
+        }
+        sum
+    }
+
+    // ------------------------------------------------------------ review and clean
+
+    fn start_review(&mut self, cx: &mut Context<Self>) {
+        if self.picked.is_empty() || self.review.is_some() {
+            return;
+        }
+        let groups = self.dupes.get();
+        let picks: Vec<Pick> = self
+            .picked
+            .values()
+            .map(|(p, _)| {
+                // The copy to keep is the first one the user did not choose.
+                let group = groups.and_then(|g| g.iter().find(|g| g.files.contains(&p.path)));
+                let keep = group.map(|g| {
+                    let other = g.files.iter().find(|f| !self.picked.contains_key(*f));
+                    other
+                        .or(g.files.iter().find(|f| **f != p.path))
+                        .unwrap()
+                        .clone()
+                });
+                Pick { keep, ..p.clone() }
+            })
+            .collect();
+        self.review = Some(Review {
+            plan: Load::Busy,
+            running: false,
+            done: Arc::default(),
+            outcomes: None,
+        });
+        let home = self.home.clone();
+        self.later(
+            cx,
+            move || Plan::build(picks, Action::Trash, &home),
+            |ui, plan, _| {
+                if let Some(r) = &mut ui.review {
+                    r.plan = Load::Ready(plan);
+                }
+            },
+        );
+        cx.notify();
+    }
+
+    fn close_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.review.as_ref().is_some_and(|r| !r.running) {
+            self.review = None;
+            window.focus(&self.focus, cx);
+            cx.notify();
+        }
+    }
+
+    /// The button in the review sheet. Permanent removal asks once more.
+    fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(plan) = self.review.as_ref().and_then(|r| r.plan.get()) else {
+            return;
+        };
+        let gone = plan
+            .items
+            .iter()
+            .filter(|i| i.action == Action::Delete)
+            .count();
+        if self.dry || gone == 0 {
+            return self.run_review(cx);
+        }
+        let text = format!(
+            "Delete {gone} {} permanently?",
+            if gone == 1 { "item" } else { "items" }
+        );
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &text,
+            Some("They do not go to the Trash and cannot be restored."),
+            &["Delete", "Cancel"],
+            cx,
+        );
+        cx.spawn(async move |ui, cx| {
+            if answer.await == Ok(0) {
+                ui.update(cx, |ui, cx| ui.run_review(cx)).ok();
+            }
+        })
+        .detach();
+    }
+
+    fn run_review(&mut self, cx: &mut Context<Self>) {
+        let dry = self.dry;
+        let Some(r) = self.review.as_mut().filter(|r| !r.running) else {
+            return;
+        };
+        let Some(plan) = r.plan.get().cloned() else {
+            return;
+        };
+        r.running = true;
+        r.done.store(0, Relaxed);
+        let (count, log) = (r.done.clone(), self.data.join("history.jsonl"));
+        self.later(
+            cx,
+            move || {
+                let progress = |n| count.store(n as u64, Relaxed);
+                if dry {
+                    execute(
+                        &plan,
+                        &Options {
+                            dry: true,
+                            admin: true,
+                            log: None,
+                        },
+                        progress,
+                    )
+                    .map_err(|e| e.to_string())
+                } else {
+                    cli::run_plan(&plan, &log, progress)
+                }
+            },
+            move |ui, out, cx| ui.review_done(out, dry, cx),
+        );
+        self.tick(cx);
+        cx.notify();
+    }
+
+    /// Redraws while something in the background counts up.
+    fn tick(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |ui, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(100))
+                    .await;
+                let busy = ui.update(cx, |ui, cx| {
+                    cx.notify();
+                    ui.review.as_ref().is_some_and(|r| r.running) || matches!(ui.dupes, Load::Busy)
+                });
+                if !busy.unwrap_or(false) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn review_done(
+        &mut self,
+        out: Result<Vec<Outcome>, String>,
+        dry: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(r) = &mut self.review else { return };
+        r.running = false;
+        match out {
+            Err(e) => self.note = Some(format!("Stopped: {e}")),
+            Ok(v) => {
+                r.outcomes = Some(v.clone());
+                if !dry {
+                    self.forget(
+                        v.into_iter()
+                            .filter(|o| o.status == Status::Done)
+                            .map(|o| o.path)
+                            .collect(),
+                        cx,
+                    );
+                }
+            }
+        }
+    }
+
+    /// Takes removed items out of every list.
+    fn forget(&mut self, gone: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let is_gone = |p: &Path| gone.iter().any(|g| p.starts_with(g));
+        if let Some(s) = &self.scan {
+            let mut t = s.tree();
+            let root = t.root.clone();
+            for g in &gone {
+                t.remove(g);
+            }
+            // The folder on screen may itself be gone.
+            while self.at != 0 && is_gone(&t.path(self.at)) {
+                self.at = t.nodes[self.at as usize].parent;
+            }
+            drop(t);
+            if let Ok(v) = system::volume(&root)
+                && let Some(old) = &mut self.scanned
+            {
+                (old.free, old.total) = (v.free, v.total);
+            }
+        }
+        self.volumes = system::volumes();
+        self.picked.retain(|p, _| !is_gone(p));
+        if let Load::Ready(j) = &mut self.junk {
+            j.iter_mut()
+                .for_each(|f| f.hits.retain(|h| !is_gone(&h.path)));
+            j.retain(|f| !f.hits.is_empty());
+        }
+        if let Load::Ready(d) = &mut self.dupes {
+            d.iter_mut().for_each(|g| g.files.retain(|f| !is_gone(f)));
+            d.retain(|g| g.files.len() > 1);
+        }
+        if let Load::Ready(p) = &mut self.parts {
+            p.retain(|p| !is_gone(&p.0.path));
+        }
+        if let Load::Ready(a) = &self.apps
+            && a.iter().any(|a| is_gone(&a.path))
+        {
+            (self.app, self.parts) = (None, Load::None);
+            self.load_apps(cx);
+        }
+        self.history = history(&self.data.join("history.jsonl"));
+        self.refresh_large();
+        self.relayout();
+    }
+
+    fn export(&mut self, cx: &mut Context<Self>) {
+        let Some(plan) = self.review.as_ref().and_then(|r| r.plan.get()) else {
+            return;
+        };
+        let json = serde_json::to_vec_pretty(plan).unwrap();
+        let ask = cx.prompt_for_new_path(&self.home.join("Documents"), Some("alpona-dry-run.json"));
+        cx.spawn(async move |ui, cx| {
+            if let Ok(Ok(Some(p))) = ask.await {
+                let r = std::fs::write(&p, json);
+                ui.update(cx, |ui, cx| {
+                    ui.note = Some(match r {
+                        Ok(()) => format!("Saved to {}", p.display()),
+                        Err(e) => format!("Not saved: {e}"),
+                    });
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    fn put_back(&mut self, i: usize, cx: &mut Context<Self>) {
+        if self.dry {
+            self.note =
+                Some("Dry run is on, so nothing was moved. Turn it off to restore items.".into());
+            return cx.notify();
+        }
+        let o = self.history[i].outcome.clone();
+        self.note = Some(match restore(&o) {
+            Ok(()) => format!("Restored {}", o.path.display()),
+            Err(e) => format!("Not restored: {e}. You can still find it in the Trash."),
+        });
+        cx.notify();
+    }
+
+    fn set_dry(&mut self, on: bool, cx: &mut Context<Self>) {
+        let flag = self.data.join("dry-run-off");
+        let saved = if on {
+            // Emptying the marker is not enough, and only `core::clean` removes files: rename it away.
+            if flag.exists() {
+                std::fs::rename(&flag, self.data.join("dry-run-on"))
+            } else {
+                Ok(())
+            }
+        } else {
+            std::fs::create_dir_all(&self.data).and_then(|()| std::fs::write(&flag, b""))
+        };
+        if let Err(e) = saved {
+            self.note = Some(format!("This choice lasts until you quit: {e}"));
+        }
+        self.dry = on;
+        if let Some(r) = self.review.as_mut().filter(|r| !r.running) {
+            r.outcomes = None;
+        }
+        cx.notify();
+    }
+
+    // ------------------------------------------------------------ pages' data
+
+    fn show(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        match page {
+            Page::Apps if matches!(self.apps, Load::None) => self.load_apps(cx),
+            Page::Startup => self.load_startup(cx),
+            Page::History => self.history = history(&self.data.join("history.jsonl")),
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    fn smart_scan(&mut self, cx: &mut Context<Self>) {
+        self.page = Page::Smart;
+        self.junk = Load::Busy;
+        let home = self.home.clone();
+        self.later(
+            cx,
+            move || rules::find(rules::builtin(), &home, &system::Running::now()),
+            |ui, found, cx| {
+                let safe: Vec<_> = found
+                    .iter()
+                    .filter(|f| f.rule.level == Level::Safe)
+                    .flat_map(rule_picks)
+                    .collect();
+                ui.junk = Load::Ready(found);
+                ui.set_all(safe, true, cx);
+                if let Some(s) = ui.scan.clone().filter(|s| s.done.load(Relaxed)) {
+                    ui.find_projects(s, cx);
+                }
+            },
+        );
+        if self.scan.is_none()
+            && let Some(v) = self.volumes.first().cloned()
+        {
+            self.scan_volume(v, cx);
+        }
+        cx.notify();
+    }
+
+    fn find_projects(&mut self, scan: Arc<Scan>, cx: &mut Context<Self>) {
+        let home = self.home.clone();
+        self.later(
+            cx,
+            move || rules::projects(&scan, &home),
+            |ui, found, _| {
+                if let Load::Ready(j) = &mut ui.junk {
+                    j.retain(|f| f.rule.id != "projects");
+                    j.extend(found);
+                }
+            },
+        );
+    }
+
+    fn refresh_large(&mut self) {
+        let Some(s) = self.scan.as_ref().filter(|s| s.done.load(Relaxed)) else {
+            return;
+        };
+        let t = s.tree();
+        let before = alpona_core::now() - self.min_days * 86400;
+        let mut v: Vec<Big> = (0..t.nodes.len() as u32)
+            .filter_map(|i| {
+                let n = &t.nodes[i as usize];
+                let used = n.mtime.max(n.atime);
+                (n.kind == Kind::File
+                    && n.size >= self.min_size
+                    && (self.min_days == 0 || used < before))
+                    .then(|| Big {
+                        path: t.path(i),
+                        size: n.size,
+                        used,
+                    })
+            })
+            .filter(|b| protected(&b.path, &self.home).is_none())
+            .collect();
+        drop(t);
+        v.sort_by_key(|b| std::cmp::Reverse(b.size));
+        self.large = v;
+    }
+
+    fn find_dupes(&mut self, cx: &mut Context<Self>) {
+        let Some(scan) = self.scan.clone().filter(|s| s.done.load(Relaxed)) else {
+            return;
+        };
+        self.dupes = Load::Busy;
+        (self.dupes_stop, self.dupes_read) = (Arc::default(), Arc::default());
+        let (home, stop, read) = (
+            self.home.clone(),
+            self.dupes_stop.clone(),
+            self.dupes_read.clone(),
+        );
+        self.later(
+            cx,
+            move || {
+                let files = dupes::candidates(&scan.tree(), &home);
+                dupes::find(files, &stop, &read)
+            },
+            |ui, g, _| ui.dupes = Load::Ready(g),
+        );
+        self.tick(cx);
+        cx.notify();
+    }
+
+    fn load_apps(&mut self, cx: &mut Context<Self>) {
+        self.apps = Load::Busy;
+        let home = self.home.clone();
+        self.later(
+            cx,
+            move || apps::installed(&home),
+            |ui, a, _| ui.apps = Load::Ready(a),
+        );
+    }
+
+    /// Shows one app's files, or with `None` the leftovers of apps that are gone.
+    fn open_app(&mut self, i: Option<usize>, cx: &mut Context<Self>) {
+        let Load::Ready(all) = &self.apps else { return };
+        let (all, home) = (all.clone(), self.home.clone());
+        (self.app, self.parts) = (i, Load::Busy);
+        self.later(
+            cx,
+            move || {
+                let busy = i.is_some_and(|i| system::Running::now().has(&all[i].id));
+                let picks = match i {
+                    Some(i) => apps::uninstall(&all[i], &all, &home),
+                    None => apps::orphans(&all, &home),
+                };
+                let mut v: Vec<(Pick, u64)> = picks
+                    .into_iter()
+                    .map(|p| (measure(&p.path).map_or(0, |m| m.size), p))
+                    .map(|(s, p)| (p, s))
+                    .collect();
+                let first = usize::from(i.is_some()); // the app itself stays on top
+                v[first..].sort_by_key(|p| std::cmp::Reverse(p.1));
+                (v, busy)
+            },
+            move |ui, (v, busy), _| {
+                if ui.app == i {
+                    ui.app_busy = busy;
+                    ui.parts = Load::Ready(v);
+                }
+            },
+        );
+        cx.notify();
+    }
+
+    fn load_startup(&mut self, cx: &mut Context<Self>) {
+        let home = self.home.clone();
+        self.later(
+            cx,
+            move || apps::startup(&home),
+            |ui, s, _| ui.startup = Load::Ready(s),
+        );
+    }
+
+    fn switch_startup(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some(s) = self.startup.get().and_then(|v| v.get(i)).cloned() else {
+            return;
+        };
+        if self.dry {
+            self.note = Some(format!(
+                "Dry run is on. Would turn {} {}.",
+                if s.enabled { "off" } else { "on" },
+                s.label
+            ));
+        } else if let Err(e) = apps::set_startup(&s, !s.enabled) {
+            self.note = Some(e);
+        }
+        self.load_startup(cx);
+        cx.notify();
+    }
+
+    fn run_task(&mut self, t: system::Task, cx: &mut Context<Self>) {
+        if self.dry {
+            self.task = Some((
+                t.name,
+                Load::Ready(Ok(format!("Dry run. Would run: {}", t.command))),
+            ));
+            return cx.notify();
+        }
+        let name = t.name;
+        self.task = Some((name, Load::Busy));
+        self.later(
+            cx,
+            move || system::run_task(&t),
+            move |ui, r, _| ui.task = Some((name, Load::Ready(r))),
+        );
+        cx.notify();
+    }
+
+    /// Measures locked folders with administrator rights. Reads only, so it is allowed in a dry run.
+    fn measure_locked(&mut self, cx: &mut Context<Self>) {
+        let Some(scan) = self.scan.clone().filter(|s| s.done.load(Relaxed)) else {
+            return;
+        };
+        let dir = self.data.clone();
+        self.later(
+            cx,
+            move || {
+                let paths: Vec<PathBuf> = scan
+                    .unreadable
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|u| u.0.clone())
+                    .collect();
+                let text = system::as_admin("measure", &serde_json::to_vec(&paths).unwrap(), &dir)?;
+                let got: Vec<(PathBuf, u64, u64)> =
+                    serde_json::from_str(&text).map_err(|e| e.to_string())?;
+                let mut t = scan.tree();
+                let mut sum = 0;
+                for (p, size, files) in &got {
+                    if let Some(id) = t.find(p) {
+                        t.add(id, *size, *files);
+                        sum += size;
+                    }
+                }
+                drop(t);
+                scan.unreadable
+                    .lock()
+                    .unwrap()
+                    .retain(|u| !got.iter().any(|g| g.0 == u.0));
+                Ok::<u64, String>(sum)
+            },
+            |ui, r, _| {
+                ui.note = Some(match r {
+                    Ok(n) => format!("Locked folders hold {}.", human(n)),
+                    Err(e) => format!("Not measured: {e}"),
+                });
+                ui.relayout();
+            },
+        );
+    }
+
+    // ------------------------------------------------------------ keys
+
+    fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &e.keystroke;
+        if k.modifiers.platform {
+            match k.key.as_str() {
+                "r" => self.start_review(cx),
+                "f" => {
+                    self.show(Page::Map, cx);
+                    window.focus(&self.search_focus, cx);
+                }
+                n => {
+                    if let Some(p) = n
+                        .parse::<usize>()
+                        .ok()
+                        .and_then(|n| PAGES.get(n.wrapping_sub(1)))
+                    {
+                        self.show(p.0, cx);
+                    }
+                }
+            }
+            return cx.notify();
+        }
+        if k.key == "escape" {
+            if self.review.is_some() {
+                return self.close_review(window, cx);
+            }
+            self.query.clear();
+            self.note = None;
+            self.relayout();
+            window.focus(&self.focus, cx);
+            return cx.notify();
+        }
+        if self.search_focus.is_focused(window) {
+            // ponytail: plain typing only, no cursor movement or input methods; use an InputHandler if asked.
+            match k.key.as_str() {
+                "backspace" => drop(self.query.pop()),
+                "enter" | "down" => window.focus(&self.focus, cx),
+                _ => match &k.key_char {
+                    Some(c) if !k.modifiers.control => self.query.push_str(c),
+                    _ => return,
+                },
+            }
+            self.cursor = 0;
+            self.relayout();
+            return cx.notify();
+        }
+        // Buttons handle their own Enter and Space.
+        if self.page != Page::Map || self.review.is_some() || !self.focus.is_focused(window) {
+            return;
+        }
+        let row = self.rows.get(self.cursor).copied();
+        match (k.key.as_str(), row) {
+            ("down", _) => self.cursor = (self.cursor + 1).min(self.rows.len().saturating_sub(1)),
+            ("up", _) => self.cursor = self.cursor.saturating_sub(1),
+            ("enter" | "right", Some(id)) => return self.go(id, cx),
+            ("backspace" | "left", _) => return self.up(cx),
+            ("space", Some(id)) => return self.toggle_node(id, cx),
+            _ => return,
+        }
+        self.hover = self.rows.get(self.cursor).map(|&r| map::What::Node(r));
+        self.list
+            .scroll_to_item(self.cursor, ScrollStrategy::Nearest);
+        cx.notify();
+    }
+
+    fn look(&mut self, window: &mut Window) {
+        if let Some((p, _)) = self.rows.get(self.cursor).and_then(|&r| self.node_path(r)) {
+            window.preview_file(&p, &Look);
+        }
+    }
+}
+
+fn is_dark(window: &Window) -> bool {
+    matches!(
+        window.appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    )
+}
+
+pub fn rule_picks(f: &Found) -> Vec<(Pick, u64)> {
+    f.picks()
+        .into_iter()
+        .zip(&f.hits)
+        .map(|(p, h)| (p, h.measure.size))
+        .collect()
+}

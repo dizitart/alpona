@@ -1,0 +1,240 @@
+# Cleanup rules. The first rule that matches a path owns it.
+# level: safe = rebuilt automatically, review = look first, careful = personal or slow to replace (never preselected)
+# paths: `~` is the home folder; `*` matches within one name. days: only items not modified for that long.
+# app: skipped while a process with this name runs.
+
+[[rule]]
+id = "trash"
+group = "Trash"
+name = "Items in the Trash"
+why = "You already threw these away. Emptying the Trash is permanent."
+level = "review"
+paths = ["~/.Trash/*", "/Volumes/*/.Trashes/{uid}/*"]
+
+[[rule]]
+id = "chrome-cache"
+group = "Browser caches"
+name = "Chrome cache"
+why = "Copies of web pages. Chrome downloads them again when needed."
+level = "safe"
+app = "Google Chrome"
+paths = ["~/Library/Caches/Google/Chrome*"]
+
+[[rule]]
+id = "firefox-cache"
+group = "Browser caches"
+name = "Firefox cache"
+why = "Copies of web pages. Firefox downloads them again when needed."
+level = "safe"
+app = "firefox"
+paths = ["~/Library/Caches/Firefox", "~/Library/Caches/Mozilla"]
+
+[[rule]]
+id = "edge-cache"
+group = "Browser caches"
+name = "Edge cache"
+why = "Copies of web pages. Edge downloads them again when needed."
+level = "safe"
+app = "Microsoft Edge"
+paths = ["~/Library/Caches/Microsoft Edge*"]
+
+[[rule]]
+id = "brave-cache"
+group = "Browser caches"
+name = "Brave cache"
+why = "Copies of web pages. Brave downloads them again when needed."
+level = "safe"
+app = "Brave Browser"
+paths = ["~/Library/Caches/BraveSoftware"]
+
+[[rule]]
+id = "safari-cache"
+group = "Browser caches"
+name = "Safari cache"
+why = "Copies of web pages. Safari downloads them again when needed."
+level = "safe"
+app = "Safari"
+paths = ["~/Library/Containers/com.apple.Safari/Data/Library/Caches/*"]
+
+[[rule]]
+id = "homebrew"
+group = "Developer files"
+name = "Homebrew downloads"
+why = "Installers that Homebrew has already used."
+level = "safe"
+app = "brew"
+paths = ["~/Library/Caches/Homebrew/*"]
+
+[[rule]]
+id = "js-cache"
+group = "Developer files"
+name = "npm, Yarn and pnpm caches"
+why = "Package downloads. They are fetched again on the next install."
+level = "safe"
+paths = ["~/.npm/_cacache", "~/Library/Caches/Yarn", "~/Library/Caches/pnpm", "~/Library/Caches/node-gyp", "~/Library/Caches/typescript"]
+
+[[rule]]
+id = "python-cache"
+group = "Developer files"
+name = "pip and uv caches"
+why = "Package downloads. They are fetched again on the next install."
+level = "safe"
+paths = ["~/Library/Caches/pip", "~/.cache/pip", "~/.cache/uv"]
+
+[[rule]]
+id = "cargo-cache"
+group = "Developer files"
+name = "Cargo downloads"
+why = "Crate sources. Cargo downloads them again on the next build."
+level = "safe"
+app = "cargo"
+paths = ["~/.cargo/registry/cache/*", "~/.cargo/registry/src/*"]
+
+[[rule]]
+id = "jvm-cache"
+group = "Developer files"
+name = "Gradle and Go caches"
+why = "Build results and downloads. The next build is slower while they are rebuilt."
+level = "review"
+app = "java"
+paths = ["~/.gradle/caches/*", "~/Library/Caches/go-build"]
+
+[[rule]]
+id = "xcode-derived"
+group = "Developer files"
+name = "Xcode build data"
+why = "Build results and indexes. Xcode rebuilds them; the next build is slower."
+level = "safe"
+app = "Xcode"
+paths = ["~/Library/Developer/Xcode/DerivedData/*", "~/Library/Developer/CoreSimulator/Caches/*"]
+
+[[rule]]
+id = "xcode-devices"
+group = "Developer files"
+name = "Xcode device support"
+why = "Debug symbols for iPhone versions. Copied again when you connect such a device."
+level = "review"
+app = "Xcode"
+paths = ["~/Library/Developer/Xcode/iOS DeviceSupport/*", "~/Library/Developer/Xcode/watchOS DeviceSupport/*", "~/Library/Developer/Xcode/tvOS DeviceSupport/*"]
+
+[[rule]]
+id = "xcode-archives"
+group = "Developer files"
+name = "Xcode archives"
+why = "Released builds. You need them to read crash reports from those versions."
+level = "careful"
+app = "Xcode"
+paths = ["~/Library/Developer/Xcode/Archives/*"]
+
+[[rule]]
+id = "test-browsers"
+group = "Developer files"
+name = "Test browsers"
+why = "Browsers that Playwright, Puppeteer or Cypress downloaded. Large to fetch again."
+level = "review"
+paths = ["~/Library/Caches/ms-playwright*", "~/.cache/puppeteer", "~/Library/Caches/Cypress"]
+
+[[rule]]
+id = "ai-models"
+group = "Developer files"
+name = "Downloaded AI models"
+why = "Models from Hugging Face and similar. Very large to download again."
+level = "careful"
+paths = ["~/.cache/huggingface", "~/.cache/torch", "~/.cache/whisper"]
+
+[[rule]]
+id = "tool-cache"
+group = "Developer files"
+name = "Other tool caches"
+why = "Caches that command-line tools keep in ~/.cache."
+level = "review"
+paths = ["~/.cache/*"]
+
+[[rule]]
+id = "logs"
+group = "Logs"
+name = "App logs"
+why = "Activity records older than a week. Useful only when you are looking into a problem."
+level = "safe"
+days = 7
+paths = ["~/Library/Logs/*", "~/Library/Logs/DiagnosticReports/*"]
+
+[[rule]]
+id = "system-logs"
+group = "Logs"
+name = "System logs"
+why = "Records shared by all users, older than a week."
+level = "review"
+days = 7
+paths = ["/Library/Logs/*", "/private/var/log/*.gz", "/private/var/log/*.bz2"]
+
+[[rule]]
+id = "app-cache"
+group = "App caches"
+name = "App caches"
+why = "Temporary copies that apps make to start faster. Each app rebuilds its own."
+level = "safe"
+skip = ["com.apple.*", "CloudKit", "FamilyCircle", "GeoServices", "PassKit", "Homebrew", "Google", "Firefox", "Mozilla"]
+paths = ["~/Library/Caches/*", "~/Library/Containers/*/Data/Library/Caches"]
+
+[[rule]]
+id = "system-cache"
+group = "App caches"
+name = "Shared caches"
+why = "Caches used by all users of this Mac."
+level = "review"
+skip = ["com.apple.*"]
+paths = ["/Library/Caches/*"]
+
+[[rule]]
+id = "installers"
+group = "Downloads"
+name = "Old installers"
+why = "Installer files in Downloads, older than two weeks. The apps are normally installed already."
+level = "review"
+days = 14
+paths = ["~/Downloads/*.dmg", "~/Downloads/*.pkg", "~/Downloads/*.xip"]
+
+[[rule]]
+id = "old-downloads"
+group = "Downloads"
+name = "Downloads older than six months"
+why = "You may still want these. Look through them first."
+level = "careful"
+days = 180
+paths = ["~/Downloads/*"]
+
+[[rule]]
+id = "mail-downloads"
+group = "Downloads"
+name = "Mail attachments you opened"
+why = "Copies. The originals stay in your mail."
+level = "review"
+app = "Mail"
+paths = ["~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads/*"]
+
+[[rule]]
+id = "ios-backups"
+group = "Device backups"
+name = "iPhone and iPad backups"
+why = "Backups stored on this Mac. Check that you have a newer one before removing any."
+level = "careful"
+paths = ["~/Library/Application Support/MobileSync/Backup/*"]
+
+[[rule]]
+id = "chrome-privacy"
+group = "Privacy"
+name = "Chrome history and cookies"
+why = "Clears browsing history and signs you out of websites."
+level = "careful"
+app = "Google Chrome"
+paths = ["~/Library/Application Support/Google/Chrome/*/History", "~/Library/Application Support/Google/Chrome/*/Cookies", "~/Library/Application Support/Google/Chrome/*/Network/Cookies"]
+
+[[rule]]
+id = "safari-privacy"
+group = "Privacy"
+name = "Safari history"
+why = "Clears browsing history on this Mac. With iCloud sync on, it may come back."
+level = "careful"
+app = "Safari"
+paths = ["~/Library/Safari/History.db*"]

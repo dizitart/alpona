@@ -3,17 +3,19 @@
 The ordered build plan. Design and reasons: ARCHITECTURE.md. `[H]` = only the owner can do it. Each milestone's **Verify** must pass before the next starts. Targets are goals to be measured, not results.
 
 ## Status
+"Built" means the code exists and its tests pass. No milestone is done until its whole **Verify** line has been run.
+
 | # | Milestone | Status |
 |---|---|---|
-| M0 | Toolchain, workspace, risk spikes | next |
-| M1 | Scan engine on macOS + CLI | planned |
-| M2 | Clean engine: dry run, Trash, protection, log | planned |
-| M3 | App shell and disk map | planned |
-| M4 | Junk cleanup + Smart Scan (macOS) | planned |
-| M5 | Full access: system folders through the helper | planned |
-| M6 | Large and old files, duplicates | planned |
-| M7 | Uninstaller, startup items, maintenance (macOS) | planned |
-| M8 | macOS 1.0 release | planned |
+| M0 | Toolchain, workspace, risk spikes | partly: workspace and CI file written; CI never run (nothing pushed); GPUI not tried on Windows or Linux |
+| M1 | Scan engine on macOS + CLI | built; totals match `du`; 4x-speed check on the home folder not done as specified |
+| M2 | Clean engine: dry run, Trash, protection, log | built, tests pass; no crash-in-mid-run test |
+| M3 | App shell and disk map | built; not tried with VoiceOver; owner has not approved the look; no Quick Look |
+| M4 | Junk cleanup + Smart Scan (macOS) | built; only dry runs on real files; owner review open |
+| M5 | Full access: system folders through the helper | built with an administrator prompt instead of a helper; never run as root; no security review |
+| M6 | Large and old files, duplicates | built, tests pass |
+| M7 | Uninstaller, startup items, maintenance (macOS) | built; never tried on real apps, startup items or tasks |
+| M8 | macOS 1.0 release | started: bundle, icon, local install; no signing, `.dmg` or release |
 | M9 | Windows | planned |
 | M10 | Linux | planned |
 | M11 | Similar photos, tray monitor | planned |

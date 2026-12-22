@@ -1,0 +1,233 @@
+//! Drives the real window code against a temp home folder.
+use super::*;
+use core::prelude::v1::test;
+use std::fs;
+
+struct Home(PathBuf);
+impl Home {
+    fn new(name: &str) -> Self {
+        let p = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("alpona-ui-{name}-{}", std::process::id()));
+        for (f, mb) in [
+            ("Movies/a.mov", 6),
+            ("Movies/b.mov", 3),
+            ("work/deep/er/c.bin", 4),
+            ("work/copy.bin", 0),
+            ("Library/Caches/org.example.x/blob", 2),
+        ] {
+            let f = p.join(f);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            if mb > 0 {
+                fs::write(f, vec![mb as u8; mb << 20]).unwrap();
+            }
+        }
+        fs::write(
+            p.join("work/copy.bin"),
+            fs::read(p.join("work/deep/er/c.bin")).unwrap(),
+        )
+        .unwrap();
+        Self(p)
+    }
+}
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn window<'a>(h: &Home, cx: &'a mut TestAppContext) -> (Entity<Ui>, &'a mut VisualTestContext) {
+    let (home, data) = (h.0.clone(), h.0.join("data"));
+    let (ui, cx) = cx.add_window_view(|w, cx| {
+        cx.bind_keys([KeyBinding::new("tab", NextStop, None)]);
+        Ui::new(home, data, w, cx)
+    });
+    let v = Volume {
+        path: h.0.clone(),
+        name: "Test".into(),
+        total: 0,
+        free: 0,
+    };
+    ui.update(cx, |ui, cx| ui.scan_volume(v, cx));
+    let scan = ui.read_with(cx, |ui, _| ui.scan.clone().unwrap());
+    while !scan.done.load(Relaxed) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.run_until_parked();
+    (ui, cx)
+}
+
+fn names(ui: &Entity<Ui>, cx: &VisualTestContext) -> Vec<String> {
+    ui.read_with(cx, |ui, _| {
+        let t = ui.scan.as_ref().unwrap().tree();
+        ui.rows
+            .iter()
+            .map(|&r| t.nodes[r as usize].name.to_string_lossy().into_owned())
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn keyboard_flow_from_map_to_real_removal(cx: &mut TestAppContext) {
+    let h = Home::new("flow");
+    let (ui, cx) = window(&h, cx);
+    assert_eq!(names(&ui, cx), ["Movies", "work", "Library"]);
+    assert!(
+        ui.read_with(cx, |ui, _| ui.dry),
+        "the first launch must be a dry run"
+    );
+
+    cx.simulate_keystrokes("enter"); // into Movies
+    assert_eq!(names(&ui, cx), ["a.mov", "b.mov"]);
+    cx.simulate_keystrokes("down space cmd-r"); // choose b.mov, review
+    cx.run_until_parked();
+    let b = h.0.join("Movies/b.mov");
+    ui.read_with(cx, |ui, _| {
+        let p = ui.review.as_ref().unwrap().plan.get().unwrap();
+        assert_eq!(p.items.len(), 1);
+        assert_eq!(p.items[0].path, b);
+    });
+
+    // Dry run on: the button runs every check and removes nothing.
+    ui.update(cx, |ui, cx| {
+        ui.review.as_mut().unwrap().plan = Load::Ready({
+            let _ = cx;
+            let mut p = ui.review.as_ref().unwrap().plan.get().unwrap().clone();
+            p.set_action(Action::Delete);
+            p
+        })
+    });
+    cx.update(|w, cx| ui.update(cx, |ui, cx| ui.confirm(w, cx)));
+    cx.run_until_parked();
+    assert_eq!(
+        ui.read_with(cx, |ui, _| ui
+            .review
+            .as_ref()
+            .unwrap()
+            .outcomes
+            .as_ref()
+            .unwrap()[0]
+            .status),
+        Status::WouldDo
+    );
+    assert!(b.exists() && !h.0.join("data/history.jsonl").exists());
+
+    // Dry run off: permanent removal asks, and Cancel means nothing happens.
+    ui.update(cx, |ui, cx| ui.set_dry(false, cx));
+    cx.update(|w, cx| ui.update(cx, |ui, cx| ui.confirm(w, cx)));
+    cx.run_until_parked();
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    assert!(b.exists());
+    cx.update(|w, cx| ui.update(cx, |ui, cx| ui.confirm(w, cx)));
+    cx.run_until_parked();
+    cx.simulate_prompt_answer("Delete");
+    cx.run_until_parked();
+    assert!(!b.exists());
+    ui.read_with(cx, |ui, _| {
+        assert_eq!(
+            ui.review.as_ref().unwrap().outcomes.as_ref().unwrap()[0].status,
+            Status::Done
+        );
+        assert!(ui.picked.is_empty() && ui.history.len() == 1);
+    });
+    assert_eq!(names(&ui, cx), ["a.mov"]);
+    // Close, go up, and the choice survives a restart.
+    cx.simulate_keystrokes("escape backspace");
+    assert!(ui.read_with(cx, |ui, _| ui.review.is_none() && ui.at == 0));
+    assert!(h.0.join("data/dry-run-off").exists());
+}
+
+#[gpui::test]
+fn main_folders_cannot_be_chosen(cx: &mut TestAppContext) {
+    let h = Home::new("main");
+    let (ui, cx) = window(&h, cx);
+    cx.simulate_keystrokes("space"); // Movies itself
+    ui.read_with(cx, |ui, _| {
+        assert!(ui.picked.is_empty() && ui.note.is_some())
+    });
+}
+
+#[gpui::test]
+fn search_and_mouse(cx: &mut TestAppContext) {
+    let h = Home::new("search");
+    let (ui, cx) = window(&h, cx);
+    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_input("C.B");
+    assert_eq!(names(&ui, cx), ["c.bin"]);
+    cx.simulate_keystrokes("escape");
+    assert_eq!(names(&ui, cx).len(), 3);
+    // Click the first ring just right of twelve o'clock: the largest folder.
+    let b = ui.read_with(cx, |ui, _| ui.map_bounds.get());
+    let r = map::radius(b);
+    let p = point(b.center().x + px(r * 0.05), b.center().y - px(r * 0.36));
+    cx.simulate_click(p, Modifiers::default());
+    assert_eq!(names(&ui, cx), ["a.mov", "b.mov"]);
+    cx.simulate_click(b.center(), Modifiers::default());
+    assert_eq!(ui.read_with(cx, |ui, _| ui.at), 0);
+}
+
+#[gpui::test]
+fn duplicates_never_lose_the_last_copy(cx: &mut TestAppContext) {
+    let h = Home::new("dupes");
+    let (ui, cx) = window(&h, cx);
+    ui.update(cx, |ui, cx| {
+        ui.show(Page::Dupes, cx);
+        ui.find_dupes(cx);
+    });
+    cx.executor().allow_parking();
+    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.run_until_parked();
+    let files = ui.read_with(cx, |ui, _| {
+        let g = ui.dupes.get().unwrap();
+        assert_eq!((g.len(), g[0].files.len()), (1, 2));
+        g[0].files.clone()
+    });
+    for all in [false, true] {
+        ui.update(cx, |ui, cx| {
+            ui.review = None;
+            ui.set_all(
+                files[usize::from(!all)..]
+                    .iter()
+                    .map(|f| (Pick::chosen(f), 1))
+                    .collect(),
+                true,
+                cx,
+            );
+            ui.start_review(cx);
+        });
+        cx.run_until_parked();
+        ui.read_with(cx, |ui, _| {
+            let p = ui.review.as_ref().unwrap().plan.get().unwrap();
+            assert_eq!(p.items.len(), if all { 0 } else { 1 });
+        });
+    }
+}
+
+#[gpui::test]
+fn every_page_draws(cx: &mut TestAppContext) {
+    let h = Home::new("pages");
+    let (ui, cx) = window(&h, cx);
+    ui.update(cx, |ui, cx| ui.smart_scan(cx));
+    for (page, _) in PAGES {
+        for dark in [false, true] {
+            ui.update(cx, |ui, cx| {
+                ui.dark = dark;
+                ui.show(page, cx);
+            });
+            cx.run_until_parked();
+        }
+    }
+    ui.read_with(cx, |ui, _| {
+        let ids: Vec<_> = ui
+            .junk
+            .get()
+            .unwrap()
+            .iter()
+            .map(|f| f.rule.id.as_str())
+            .collect();
+        assert!(ids.contains(&"app-cache"), "{ids:?}")
+    });
+}

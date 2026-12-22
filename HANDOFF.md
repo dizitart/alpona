@@ -1,17 +1,26 @@
 # HANDOFF: Alpona
 
 ## State
-Planning done, no app code yet. Repo is local only, nothing pushed. Name, GPUI and the feature list are decided (reasons in ARCHITECTURE.md).
+macOS app 0.1.0 is built and installed at `/Applications/Alpona.app` (ad-hoc signature). Repo is local only, nothing pushed. All eight pages exist: map, Smart Scan, large and old, duplicates, apps, startup items, maintenance, history. Milestone status, with gaps, is in PLAN.md.
 
-GPUI 0.3.0 was tried on this Mac with a throwaway ring-map spike and passed. Rust 1.99.1 could build it only with an unstable-feature override; real work needs 1.100+.
+- Tests: `cargo test --workspace` (23). Page pictures: `ALPONA_SHOTS=dir ALPONA_ROOT=folder cargo run --release -F shots`.
+- Install again: `packaging/mac.sh`, then `ditto target/Alpona.app /Applications/Alpona.app`.
+- Data: `~/Library/Application Support/Alpona` (`history.jsonl`; `dry-run-off` exists only when dry run is off).
+- Measured on the M2 Pro: window in about 200 ms, idle CPU 0, 33 MB before a scan, whole disk (3.5 million files) in 23.5 s.
+
+**Never run for real:** the administrator path, startup on/off, maintenance tasks, Full Disk Access, VoiceOver, removing real user files. The real window opened, but was not clicked through; the flow is covered by off-screen tests.
+
+**Watch:** `every_page_draws` failed once early on. The running-app check was narrowed and it has passed since, but the cause was not proven.
 
 ## Open questions for the human
-- Update Rust with `rustup update stable`?
-- Trademark search for "Alpona" (not done). `alpona.dev` returned no registration on 2026-12-22; `.com` and `.app` are taken.
-- OK to create `github.com/dizitart/alpona` (private until M8)?
+- Turn on Full Disk Access for Alpona. With an ad-hoc signature it may be needed again after each reinstall.
+- Does the look work for you? (M3 asks for approval.)
+- Trademark search for "Alpona" (not done).
+- OK to create `github.com/dizitart/alpona`? CI has never run.
 
 ## Next action
-M0: after the Rust update, create the workspace and CI, then run Spike A (root helper and Full Disk Access) first, because it is the largest unknown.
+With the owner present: grant Full Disk Access, scan the disk, review a Smart Scan dry run, then run one small real cleanup and one administrator item (M4 and M5 Verify).
 
 ## Log
 - 2026-12-22: Name chosen, GPUI checked with a spike, plan and architecture written.
+- 2026-12-22: Built the macOS app (M1 to M7 code), tested, packaged and installed 0.1.0.

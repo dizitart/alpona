@@ -13,9 +13,9 @@ One native Rust app: see where the space went, preview exactly what a cleanup wo
 ## Layout
 ```
 crates/core   scan, tree, rules, clean, dupes, apps; platform code behind cfg(target_os). No UI.
-crates/app    the `alpona` binary: GPUI app; subcommands `scan` and `clean`
-crates/helper added in M5: the small privileged process
-rules/        macos.toml, windows.toml, linux.toml, compiled into the binary
+crates/app    the `alpona` binary: GPUI app; subcommands `scan`, `junk` and `clean`
+rules/        macos.toml, compiled into the binary
+packaging/    icon, Info.plist and mac.sh, which builds target/Alpona.app
 ```
 Platform code is plain functions chosen by `cfg`, not a trait hierarchy: only one is ever compiled in.
 
@@ -46,7 +46,7 @@ The core never imports GPUI, so changing toolkit would cost the UI crate only.
 | Linux | `getdents64` + `statx` | same |
 
 - A work-stealing pool over folders. The UI reads a snapshot about 10 times a second and never waits on the scan.
-- **Tree:** folders and files of 1 MiB or more are nodes; smaller files are folded into their folder as a count and a total, and listed from disk when that folder is opened. This keeps memory low on disks with millions of files.
+- **Tree:** folders and files of 1 MiB or more are nodes; smaller files are folded into their folder and shown as a count and a total. This keeps memory low on disks with millions of files.
 - **Counted once:** hard links by (device, inode). Firmlinks: start from `/` and skip the second route through `/System/Volumes/Data`.
 - **Bytes freed:** macOS `ATTR_CMNEXT_PRIVATESIZE` (confirmed in this Mac's manual page: bytes "which would be freed immediately if the file were deleted"). It is per file, so when *all* clones of a file are selected the plan states a minimum, not an exact figure.
 - **Cloud placeholders** (iCloud, OneDrive) use no local space and are never opened, because reading one downloads it.
@@ -59,20 +59,22 @@ selection -> CleanPlan -> dry-run report -> user confirms -> re-check -> Trash o
 ```
 A plan item holds: path, device, inode, type, size, modified time, freed bytes, reason (rule id or "chosen by you"), action.
 
-Safety rules, enforced in `core::clean` and again in the helper:
+Safety rules, enforced in `core::clean`, which the administrator run uses too:
 - **Protection list in code**, not in rules: system folders, home and volume roots, the user's main document folders themselves, keychains, password stores, SSH and GPG keys, Alpona itself.
 - **Re-check before acting:** open the parent without following symlinks, compare identity, act relative to that handle. A changed item is skipped and reported.
-- **Folders** are re-listed at execution. Anything that was not in the reviewed plan stays.
+- **Folders** are measured again at execution (size, file count, newest change). If anything differs, the whole folder is skipped.
 - **Trash by default.** Trashing frees no space until the Trash is emptied, and the UI says so. Rebuildable caches may be removed permanently if the user picks that for the run.
 - Cross-volume moves to the Trash are refused instead of silently turning into copies.
 - Rules come only with the app. None are downloaded.
 
 ## Access to every folder
 "Every folder" means everything the system permits:
-- **macOS:** Full Disk Access is granted by the user in System Settings; an app cannot grant it to itself. Root-owned folders also need the helper. The sealed system volume and SIP-protected files can be measured but not changed, even by root.
+- **macOS:** Full Disk Access is granted by the user in System Settings; an app cannot grant it to itself. Root-owned folders also need an administrator password. The sealed system volume and SIP-protected files can be measured but not changed, even by root.
 - **Windows:** elevation through UAC. **Linux:** polkit.
 
-The app always runs as the normal user. The helper starts on demand, accepts only typed requests (scan this folder, execute this plan), checks who is calling, re-checks protection, and exits when idle. A developer reports on Apple's forum that Full Disk Access for daemons is awkward, hence Spike A in M0.
+The app always runs as the normal user. For root-owned items it asks macOS for an administrator password (`osascript`) and runs itself once as `alpona __admin clean|measure <request> <hash>`. The hash is part of the approved command, so a request file changed afterwards is refused. Protection and identity are checked again. Root writes no history; the app does.
+
+This replaced the planned `SMAppService` helper: no background process, and it works without a Developer ID. Known limits: a password for each run, and the program being run as root lives in `/Applications`, which administrators' own processes can change. Revisit once the app has a Developer ID. **Not yet run as root.**
 
 ## Look and feel
 - **Idea:** the map is an alpona. It is drawn from the centre outward as the scan runs, in thin ringed bands with small gaps like brush strokes.
@@ -82,4 +84,4 @@ The app always runs as the normal user. The helper starts on demand, accepts onl
 - **Words:** say what happens. "Move 214 items to Trash, frees 8.2 GB when emptied", never "Optimise".
 
 ## Dependencies
-`gpui`, `gpui_platform`, `trash`, `blake3`, `rayon`, `serde`, `toml`, `serde_json`, `libc`, `windows` (Windows only). Anything more needs a reason in the commit message. No database: settings and log are plain files.
+`gpui`, `gpui_platform`, `objc2-foundation` (Trash, macOS only), `blake3`, `rayon`, `serde`, `toml`, `plist`, `serde_json`, `libc`. `image` only in the developer feature `shots`, which draws every page to PNG files. Anything more needs a reason in the commit message. No database: settings and log are plain files.

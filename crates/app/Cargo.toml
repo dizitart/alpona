@@ -1,0 +1,19 @@
+[package]
+name = "alpona"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+alpona-core = { path = "../core" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+
+[features]
+shots = ["dep:image", "gpui/test-support", "gpui_platform/test-support"]
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }

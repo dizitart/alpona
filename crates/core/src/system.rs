@@ -114,20 +114,6 @@ pub fn full_disk_access() -> bool {
         || std::fs::File::open("/Library/Application Support/com.apple.TCC/TCC.db").is_ok()
 }
 
-/// Local Time Machine snapshots, which hold space that no folder shows.
-pub fn snapshots() -> Vec<String> {
-    let out = Command::new("/usr/bin/tmutil")
-        .args(["listlocalsnapshots", "/"])
-        .output()
-        .map(|o| o.stdout)
-        .unwrap_or_default();
-    String::from_utf8_lossy(&out)
-        .lines()
-        .filter(|l| l.starts_with("com.apple.TimeMachine"))
-        .map(str::to_owned)
-        .collect()
-}
-
 pub struct Task {
     pub name: &'static str,
     pub why: &'static str,
@@ -154,12 +140,6 @@ pub fn tasks() -> Vec<Task> {
             name: "Rebuild Spotlight",
             why: "Starts the search index again. Helps when search misses files. The Mac is busy for a while.",
             command: "/usr/bin/mdutil -E /",
-            admin: true,
-        },
-        Task {
-            name: "Remove local Time Machine snapshots",
-            why: "Frees space held by snapshots on this disk. Backups on your backup disk stay.",
-            command: "/usr/bin/tmutil deletelocalsnapshots /",
             admin: true,
         },
         Task {

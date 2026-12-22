@@ -88,3 +88,9 @@ Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked f
 
 ## Dependencies
 `gpui`, `gpui_platform`, `objc2-foundation` (Trash, macOS only), `blake3`, `rayon`, `serde`, `toml`, `plist`, `serde_json`, `libc`. `image` only in the developer feature `shots`, which draws every page to PNG files. Anything more needs a reason in the commit message. No database: settings and log are plain files.
+
+## Purgeable and hidden space (Mac)
+`core::space` reads three things: purgeable bytes, local Time Machine snapshots (`tmutil`) and the system volumes that share the startup disk (`diskutil`).
+- macOS has no public call to free purgeable space. Alpona uses `CacheDeleteCopyPurgeableSpaceWithInfo` and `CacheDeletePurgeSpaceWithInfo` from Apple's private `CacheDelete` framework, found at run time. If they disappear, the page says "Not reported" and nothing else breaks. This rules out the Mac App Store, which was out of scope already.
+- macOS chooses the files, so this does not go through `core::clean` and there is no list to review. It asks first, and a dry run only says how much it would ask for.
+- The purge call was tried on an empty disk image, never on a real disk.

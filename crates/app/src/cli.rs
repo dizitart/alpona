@@ -10,6 +10,7 @@ const HELP: &str = "Alpona: see where disk space went and clean it safely.
 
   alpona                              open the app
   alpona scan <folder> [--json]       measure a folder
+  alpona space                        list purgeable and hidden space (Mac)
   alpona junk                         list what the cleanup rules find
   alpona clean <path>... [--permanent] [--save plan.json]
                                       dry run: show what would happen, change nothing
@@ -38,6 +39,8 @@ pub fn run(args: &[String]) -> Option<R> {
         [] => return None,
         [x, ..] if x.starts_with("-psn") || x.starts_with("-NS") => return None,
         ["scan", rest @ ..] => scan(rest),
+        #[cfg(target_os = "macos")]
+        ["space"] => space(),
         ["junk"] => junk(),
         ["clean", "--execute", file] => execute_file(file),
         ["clean", rest @ ..] => clean(rest),
@@ -87,6 +90,20 @@ fn scan(args: &[&str]) -> R {
                 bad.len()
             );
         }
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn space() -> R {
+    let s = alpona_core::space::look();
+    println!(
+        "{:>9}  purgeable",
+        s.purgeable.map_or("unknown".into(), human)
+    );
+    println!("{:>9}  Time Machine snapshots", s.snapshots.len());
+    for (name, why, size) in s.system {
+        println!("{:>9}  {name}: {why}", human(size));
     }
     Ok(())
 }

@@ -226,3 +226,20 @@ fn every_page_draws(cx: &mut TestAppContext) {
         assert!(ids.contains(&"app-cache"), "{ids:?}")
     });
 }
+
+#[gpui::test]
+fn dry_run_frees_no_purgeable_space(cx: &mut TestAppContext) {
+    let h = Home::new("purge");
+    let (ui, cx) = window(&h, cx);
+    ui.update_in(cx, |ui, window, cx| {
+        assert!(ui.dry);
+        ui.free_purgeable(5_000_000_000, window, cx);
+        assert!(matches!(&ui.task, Some((PURGE, Load::Ready(Ok(t)))) if t.starts_with("Dry run")));
+        // With dry run off, nothing starts before the question is answered.
+        (ui.dry, ui.task) = (false, None);
+        ui.free_purgeable(5_000_000_000, window, cx);
+    });
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    ui.read_with(cx, |ui, _| assert!(ui.task.is_none()));
+}

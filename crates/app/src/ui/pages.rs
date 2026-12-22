@@ -1143,10 +1143,10 @@ impl Ui {
                                 .child(row().justify_between().text_sm().font_weight(FontWeight::SEMIBOLD).child("Hidden space").child(human(hidden)))
                                 .child(div().text_xs().text_color(t.soft).child(format!(
                                     "Used, but in no folder Alpona could read: system volumes, swap, search indexes{}{}.",
-                                    if self.snapshots > 0 { format!(", {}", count(self.snapshots as u64, "Time Machine snapshot")) } else { String::new() },
+                                    match self.space.get().map_or(0, |s| s.snapshots.len()) { 0 => String::new(), n => format!(", {}", count(n as u64, "Time Machine snapshot")) },
                                     if locked > 0 { format!(", {}", count(locked as u64, "locked folder")) } else { String::new() }
                                 )))
-                                .when(locked > 0, |d| d.child(self.button("locked", "Measure locked folders…", Style2::Quiet, cx, |ui, _, cx| ui.measure_locked(cx)).self_start())),
+                                .child(row().when(locked > 0, |d| d.child(self.button("locked", "Measure locked folders…", Style2::Quiet, cx, |ui, _, cx| ui.measure_locked(cx)))).when(cfg!(target_os = "macos"), |d| d.child(self.button("space", "Look inside…", Style2::Quiet, cx, |ui, _, cx| ui.show(Page::Care, cx))))),
                         )
                     })
                     .child(row().justify_between().px_3().text_xs().text_color(t.soft).child(status).child(if scanning {
@@ -1886,8 +1886,9 @@ impl Ui {
         self.page("care")
             .overflow_y_scroll()
             .child(self.header("Maintenance", "Tools that come with macOS or apps you installed. Run one when you have the problem it describes; none of them need running regularly."))
+            .when(cfg!(target_os = "macos"), |d| d.child(self.space_card(cx)))
             .child(col().gap_3().children(system::tasks().into_iter().enumerate().map(|(i, task)| {
-                let state = self.task.as_ref().filter(|x| x.0 == task.name).map(|x| &x.1);
+                let busy = self.task.as_ref().is_some_and(|x| x.0 == task.name && matches!(x.1, Load::Busy));
                 col()
                     .gap_2()
                     .p_4()
@@ -1899,7 +1900,7 @@ impl Ui {
                         row()
                             .gap_4()
                             .child(col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::MEDIUM).child(task.name)).child(div().text_xs().text_color(t.soft).child(format!("{}{}", task.why, if task.admin { " Asks for an administrator password." } else { "" }))))
-                            .when(!matches!(state, Some(Load::Busy)), |d| {
+                            .when(!busy, |d| {
                                 d.child(self.button(("task", i), "Run", Style2::Plain, cx, move |ui, _, cx| {
                                     if let Some(task) = system::tasks().into_iter().nth(i) {
                                         ui.run_task(task, cx);
@@ -1907,17 +1908,143 @@ impl Ui {
                                 }))
                             }),
                     )
-                    .children(state.map(|s| {
-                        let (text, c) = match s {
-                            Load::Ready(Ok(x)) if x.is_empty() => ("Done.".to_owned(), t.good),
-                            Load::Ready(Ok(x)) => (x.chars().take(400).collect(), t.good),
-                            Load::Ready(Err(x)) => (x.chars().take(400).collect(), t.warn),
-                            _ => ("Running…".to_owned(), t.soft),
-                        };
-                        div().text_xs().text_color(c).child(text)
-                    }))
+                    .children(self.said_by(task.name))
             })))
             .into_any_element()
+    }
+
+    /// What a maintenance job answered, under the job itself.
+    fn said_by(&self, name: &str) -> Option<Div> {
+        let t = self.t();
+        let (_, state) = self.task.as_ref().filter(|x| x.0 == name)?;
+        let (text, c) = match state {
+            Load::Ready(Ok(x)) if x.is_empty() => ("Done.".to_owned(), t.good),
+            Load::Ready(Ok(x)) => (x.chars().take(400).collect(), t.good),
+            Load::Ready(Err(x)) => (x.chars().take(400).collect(), t.warn),
+            _ => ("Running…".to_owned(), t.soft),
+        };
+        Some(div().text_xs().text_color(c).child(text))
+    }
+
+    /// Purgeable and hidden space on a Mac: look first, then free what can go.
+    fn space_card(&self, cx: &mut Cx) -> Div {
+        let t = self.t();
+        let working = matches!(self.task, Some((_, Load::Busy)));
+        let line = |name: &str, why: String, size: Option<String>, act: Option<Stateful<Div>>| {
+            row()
+                .gap_4()
+                .py_2()
+                .border_t_1()
+                .border_color(t.line)
+                .child(
+                    col()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(name.to_owned()),
+                        )
+                        .child(div().text_xs().text_color(t.soft).child(why))
+                        .children(self.said_by(name)),
+                )
+                .children(size.map(|s| div().flex_none().text_sm().child(s)))
+                .children(act)
+        };
+        let looking = matches!(self.space, Load::Busy);
+        let card = self.card().p_4().gap_2().child(
+            row()
+                .gap_4()
+                .child(
+                    col()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child("Purgeable and hidden space"),
+                        )
+                        .child(div().text_xs().text_color(t.soft).child(
+                            "Space that is used but shown in no folder. Scanning changes nothing.",
+                        )),
+                )
+                .when(!working, |d| {
+                    d.child(self.button(
+                        "look-space",
+                        if looking {
+                            "Scanning…"
+                        } else if self.space.get().is_some() {
+                            "Scan again"
+                        } else {
+                            "Scan"
+                        },
+                        Style2::Main,
+                        cx,
+                        |ui, _, cx| ui.look_at_space(cx),
+                    ))
+                }),
+        );
+        let Some(s) = self.space.get() else {
+            return card;
+        };
+        let bytes = s.purgeable.unwrap_or(0);
+        let free = (bytes > 0 && !working).then(|| {
+            self.button(
+                "purge",
+                "Free it…",
+                Style2::Plain,
+                cx,
+                move |ui, window, cx| ui.free_purgeable(bytes, window, cx),
+            )
+        });
+        let task = space::snapshot_task();
+        let (snaps, snap_name) = (s.snapshots.len(), task.name);
+        let drop = (snaps > 0 && !working).then(|| {
+            self.button("snapshots", "Remove…", Style2::Plain, cx, |ui, _, cx| {
+                ui.run_task(space::snapshot_task(), cx)
+            })
+        });
+        let locked = self
+            .scan
+            .as_ref()
+            .filter(|_| !self.scanning())
+            .map(|s| s.unreadable.lock().unwrap().len());
+        let measure = match locked {
+            None => Some(
+                self.button("to-map", "Open the map", Style2::Plain, cx, |ui, _, cx| {
+                    ui.show(Page::Map, cx)
+                }),
+            ),
+            Some(0) => None,
+            Some(_) => Some(
+                self.button("locked", "Measure…", Style2::Plain, cx, |ui, _, cx| {
+                    ui.measure_locked(cx)
+                }),
+            ),
+        };
+        card.child(line(
+            PURGE,
+            "Caches, old snapshots and files that macOS can make or download again.".into(),
+            Some(s.purgeable.map_or("Not reported".into(), human)),
+            free,
+        ))
+        .child(line(
+            snap_name,
+            format!("{} Asks for an administrator password.", task.why),
+            Some(if snaps == 0 { "None".into() } else { count(snaps as u64, "snapshot") }),
+            drop,
+        ))
+        .child(line(
+            "Locked folders",
+            "Only an administrator can read these. Measured folders appear in the map, where you can choose items to remove.".into(),
+            Some(locked.map_or("Scan the disk first".into(), |n| n.to_string())),
+            measure,
+        ))
+        .children(s.system.iter().map(|v| {
+            line(v.0, format!("{} macOS needs this, so it stays.", v.1), Some(human(v.2)), None)
+        }))
     }
 
     fn history_page(&self, cx: &mut Cx) -> AnyElement {

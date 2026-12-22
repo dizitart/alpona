@@ -5,6 +5,7 @@ pub mod dupes;
 pub mod list;
 pub mod rules;
 pub mod scan;
+pub mod space;
 pub mod system;
 
 /// 1234567 -> "1.2 MB". Decimal units, as Finder shows them.

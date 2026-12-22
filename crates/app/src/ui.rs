@@ -8,6 +8,7 @@ use alpona_core::{
     list::Kind,
     rules::{self, Found},
     scan::{Scan, Tree},
+    space::{self, Space},
     system::{self, Volume},
 };
 use gpui::{prelude::*, *};
@@ -87,6 +88,9 @@ pub struct Big {
     pub used: i64,
 }
 
+/// Names the purge job in `Ui::task`.
+const PURGE: &str = "Purgeable space";
+
 pub struct Ui {
     home: PathBuf,
     data: PathBuf,
@@ -135,7 +139,7 @@ pub struct Ui {
     app_busy: bool,
     parts: Load<Vec<(Pick, u64)>>,
     startup: Load<Vec<Startup>>,
-    snapshots: usize,
+    space: Load<Space>,
     task: Option<(&'static str, Load<Result<String, String>>)>,
     history: Vec<Record>,
     review: Option<Review>,
@@ -233,7 +237,7 @@ impl Ui {
             app_busy: false,
             parts: Load::None,
             startup: Load::None,
-            snapshots: 0,
+            space: Load::None,
             task: None,
             review: None,
             note: None,
@@ -320,11 +324,7 @@ impl Ui {
         let Some(scan) = self.scan.clone() else {
             return;
         };
-        self.later(
-            cx,
-            || system::snapshots().len(),
-            |ui, n, _| ui.snapshots = n,
-        );
+        self.look_at_space(cx);
         // Smart Scan ran beside the disk scan; build folders need the finished tree.
         if self.junk.get().is_some() {
             self.find_projects(scan, cx);
@@ -949,13 +949,55 @@ impl Ui {
             ));
             return cx.notify();
         }
-        let name = t.name;
-        self.task = Some((name, Load::Busy));
-        self.later(
+        self.work(t.name, move || system::run_task(&t), cx);
+    }
+
+    /// Reads purgeable space, snapshots and system volumes. Changes nothing.
+    fn look_at_space(&mut self, cx: &mut Context<Self>) {
+        if cfg!(target_os = "macos") && !matches!(self.space, Load::Busy) {
+            self.space = Load::Busy;
+            self.later(cx, space::look, |ui, s, _| ui.space = Load::Ready(s));
+            cx.notify();
+        }
+    }
+
+    fn free_purgeable(&mut self, bytes: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dry {
+            let text = format!("Dry run. Would ask macOS to free up to {}.", human(bytes));
+            self.task = Some((PURGE, Load::Ready(Ok(text))));
+            return cx.notify();
+        }
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &format!("Free up to {}?", human(bytes)),
+            Some("macOS chooses what goes: caches, old snapshots and files it can download again. They do not go to the Trash."),
+            &["Free space", "Cancel"],
             cx,
-            move || system::run_task(&t),
-            move |ui, r, _| ui.task = Some((name, Load::Ready(r))),
         );
+        cx.spawn(async move |ui, cx| {
+            if answer.await == Ok(0) {
+                ui.update(cx, |ui, cx| ui.work(PURGE, move || space::purge(bytes), cx))
+                    .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Runs one maintenance job and shows its result next to it.
+    fn work(
+        &mut self,
+        name: &'static str,
+        job: impl FnOnce() -> Result<String, String> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.task = Some((name, Load::Busy));
+        self.later(cx, job, move |ui, r, cx| {
+            ui.task = Some((name, Load::Ready(r)));
+            ui.volumes = system::volumes();
+            if ui.space.get().is_some() {
+                ui.look_at_space(cx);
+            }
+        });
         cx.notify();
     }
 

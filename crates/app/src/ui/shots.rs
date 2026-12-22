@@ -15,7 +15,7 @@ pub fn shots() {
     cx.allow_parking();
     let data = dir.join("data");
     let win = cx
-        .open_window(size(px(1180.), px(780.)), |w, cx| {
+        .open_window(size(px(side("W", 1180.)), px(side("H", 780.))), |w, cx| {
             cx.new(|cx| Ui::new(alpona_core::home(), data, w, cx))
         })
         .unwrap();
@@ -30,12 +30,24 @@ pub fn shots() {
     };
     let ui = cx.update(|cx| win.entity(cx).unwrap());
     cx.update(|cx| {
-        ui.update(cx, |ui, _| {
-            ui.still = true;
-            ui.dark = true;
-        })
+        cx.set_reduce_motion(true);
+        ui.update(cx, |ui, _| ui.still = true)
     });
     shot(&mut cx, "0-welcome");
+    cx.update(|cx| ui.update(cx, |ui, cx| ui.show(Page::Smart, cx)));
+    shot(&mut cx, "0-smart");
+    cx.update(|cx| ui.update(cx, |ui, cx| ui.show(Page::Map, cx)));
+    // Halfway through opening a page: petals unfold, colours glide.
+    for (name, ms) in [("0-opening-a", 250), ("0-opening-b", 600)] {
+        cx.update(|cx| {
+            ui.update(cx, |ui, _| {
+                ui.still = false;
+                ui.entered = Instant::now() - Duration::from_millis(ms);
+            })
+        });
+        shot(&mut cx, name);
+    }
+    cx.update(|cx| ui.update(cx, |ui, _| ui.still = true));
     let v = system::volume(&root).unwrap();
     cx.update(|cx| ui.update(cx, |ui, cx| ui.scan_volume(v, cx)));
     let scan = cx.update(|cx| ui.read(cx).scan.clone().unwrap());
@@ -46,19 +58,17 @@ pub fn shots() {
         std::thread::sleep(Duration::from_millis(50));
     }
     cx.advance_clock(Duration::from_millis(200));
-    shot(&mut cx, "2-map-dark");
+    shot(&mut cx, "2-map");
     cx.update(|cx| {
         ui.update(cx, |ui, cx| {
-            ui.dark = false;
             ui.relayout();
             ui.hover = ui.rows.first().map(|&r| map::What::Node(r));
             cx.notify();
         })
     });
-    shot(&mut cx, "3-map-light");
+    shot(&mut cx, "3-map-hover");
     cx.update(|cx| {
         ui.update(cx, |ui, cx| {
-            ui.dark = true;
             ui.relayout();
             ui.smart_scan(cx);
         })
@@ -82,7 +92,6 @@ pub fn shots() {
     {
         cx.update(|cx| {
             ui.update(cx, |ui, cx| {
-                ui.dark = i % 2 == 0;
                 ui.show(page, cx);
             })
         });
@@ -92,4 +101,12 @@ pub fn shots() {
         }
         shot(&mut cx, &format!("{}-{page:?}", 7 + i));
     }
+}
+
+/// `ALPONA_W` and `ALPONA_H` set the window size.
+fn side(name: &str, or: f32) -> f32 {
+    std::env::var(format!("ALPONA_{name}"))
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(or)
 }

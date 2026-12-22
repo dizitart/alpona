@@ -22,6 +22,41 @@ fn info(app: &Path) -> Option<plist::Dictionary> {
         .into_dictionary()
 }
 
+/// The app's picture as PNG, about 128 pixels wide. `None` when it is not a plain icon file.
+pub fn icon(app: &Path) -> Option<Vec<u8>> {
+    let d = info(app)?;
+    let name = d.get("CFBundleIconFile")?.as_string()?;
+    let res = app.join("Contents/Resources");
+    // The name comes from the app, so it may not lead out of its own folder.
+    let file = res.join(Path::new(name).file_name()?);
+    let file = if file.extension().is_some_and(|e| e == "icns") {
+        file
+    } else {
+        res.join(format!("{}.icns", file.file_name()?.to_string_lossy()))
+    };
+    png_in_icns(&std::fs::read(file).ok()?)
+}
+
+/// An icns file is a list of (4-letter kind, length with this header, data).
+fn png_in_icns(data: &[u8]) -> Option<Vec<u8>> {
+    let mut best: Option<(usize, &[u8])> = None;
+    let mut rest = data.strip_prefix(b"icns")?.get(4..)?;
+    while rest.len() >= 8 {
+        let len = u32::from_be_bytes(rest[4..8].try_into().ok()?) as usize;
+        let body = rest.get(8..len)?;
+        // Best size first: 128, 256, 64, 512.
+        let kinds: [&[u8]; 6] = [b"ic07", b"ic13", b"ic08", b"ic12", b"ic09", b"ic14"];
+        if let Some(rank) = kinds.iter().position(|k| *k == &rest[..4])
+            && body.starts_with(b"\x89PNG")
+            && best.is_none_or(|b| rank < b.0)
+        {
+            best = Some((rank, body));
+        }
+        rest = &rest[len..];
+    }
+    best.map(|b| b.1.to_vec())
+}
+
 pub fn bundle_id(app: &Path) -> Option<String> {
     info(app)?
         .get("CFBundleIdentifier")?
@@ -387,6 +422,25 @@ mod tests {
                 && names.contains(&("Draw", Level::Careful))
         );
         std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn finds_png_in_icns() {
+        let part = |kind: &[u8], body: &[u8]| {
+            [kind, &(body.len() as u32 + 8).to_be_bytes(), body].concat()
+        };
+        let file = |parts: &[Vec<u8>]| [b"icns\0\0\0\0".to_vec(), parts.concat()].concat();
+        let (small, big) = (b"\x89PNGsmall", b"\x89PNGbig");
+        let f = file(&[
+            part(b"ic09", big),
+            part(b"it32", b"raw"),
+            part(b"ic07", small),
+        ]);
+        assert_eq!(png_in_icns(&f).unwrap(), small);
+        assert_eq!(png_in_icns(&file(&[part(b"ic07", b"jp2")])), None);
+        // Broken lengths end the search instead of reading past the end or looping.
+        assert_eq!(png_in_icns(b"icns\0\0\0\0ic07\0\0\0\0"), None);
+        assert_eq!(png_in_icns(b"icns\0\0\0\0ic07\xff\xff\xff\xff"), None);
     }
 
     #[test]

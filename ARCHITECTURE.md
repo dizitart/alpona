@@ -77,10 +77,13 @@ The app always runs as the normal user. For root-owned items it asks macOS for a
 This replaced the planned `SMAppService` helper: no background process, and it works without a Developer ID. Known limits: a password for each run, and the program being run as root lives in `/Applications`, which administrators' own processes can change. Revisit once the app has a Developer ID. **Not yet run as root.**
 
 ## Look and feel
-- **Idea:** the map is an alpona. It is drawn from the centre outward as the scan runs, in thin ringed bands with small gaps like brush strokes.
-- **Colour:** neutral slate floor in dark mode, rice white in light mode. Top-level folders take natural pigments: turmeric, vermilion, indigo, leaf green, lotus pink, conch grey; children are tints of the parent.
-- **Layout:** map on the left, list on the right, collector along the bottom. One accent colour, kept for the action that frees space.
-- **Motion:** only to show where you moved (into or out of a folder), under 250 ms, off with reduced motion.
+Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked for something as rich as CleanMyMac.
+- **Idea:** every page is its own scene (`crates/app/src/ui/scene.rs`): a jewel-coloured gradient with two soft lights, and an alpona flower with the page's own petals. White text on glass panels. There is one look; the system's light or dark setting does not change it.
+- **Colour:** the map's top folders take festival powders (marigold, vermilion, lotus, violet, sky, peacock, leaf, turmeric); children are lighter tints.
+- **Layout:** pages with nothing to show yet have a headline, the flower and one round button. The map page keeps map left, list right, collector below.
+- **Type:** Avenir Next for headlines and big numbers, the system font for the rest.
+- **Motion:** petals open and colours glide when a page opens, map rings unfold, big numbers count up, the flower turns faster while work runs. Idle motion is capped at 30 fps and runs only in the front window. Reduced motion turns all of it off.
+- **Cost (M2 Pro):** 3 to 4% of one core while a flower is on screen in the front window, none in the background, 45 MB.
 - **Words:** say what happens. "Move 214 items to Trash, frees 8.2 GB when emptied", never "Optimise".
 
 ## Dependencies

@@ -1,47 +1,34 @@
 //! Drawing. No state changes here except through the methods of [`Ui`].
-use super::*;
+use super::{
+    scene::{DISPLAY, Pose, Scene, alpha, ease, fade, glow},
+    *,
+};
 use alpona_core::clean::Action;
 
 #[derive(Clone, Copy)]
 struct Theme {
+    /// Opaque, for what floats above the scene.
     floor: Hsla,
+    /// Glass: lets the scene through.
     panel: Hsla,
     line: Hsla,
     text: Hsla,
     soft: Hsla,
     hover: Hsla,
-    /// Kept for the action that frees space.
-    accent: Hsla,
     good: Hsla,
     warn: Hsla,
 }
 
-fn theme(dark: bool) -> Theme {
-    let c = |hex: u32| Hsla::from(rgb(hex));
-    if dark {
-        Theme {
-            floor: c(0x1a1c20),
-            panel: c(0x24272d),
-            line: c(0x363a42),
-            text: c(0xeceae5),
-            soft: c(0xa3a7ad),
-            hover: c(0x2d3138),
-            accent: c(0xc4401f),
-            good: c(0x8bc17f),
-            warn: c(0xe6b04a),
-        }
-    } else {
-        Theme {
-            floor: c(0xf3f4f5),
-            panel: c(0xffffff),
-            line: c(0xd9dce0),
-            text: c(0x1e2126),
-            soft: c(0x5b6067),
-            hover: c(0xe9ebee),
-            accent: c(0xc4401f),
-            good: c(0x2f6b27),
-            warn: c(0x8a5a00),
-        }
+fn theme(s: Scene) -> Theme {
+    Theme {
+        floor: s.deep().into(),
+        panel: white().opacity(0.075),
+        line: white().opacity(0.13),
+        text: white(),
+        soft: white().opacity(0.74),
+        hover: white().opacity(0.12),
+        good: rgb(0x9df5bd).into(),
+        warn: rgb(0xffd98a).into(),
     }
 }
 
@@ -92,17 +79,18 @@ fn count(n: u64, one: &str) -> String {
     format!("{out} {one}{}", if n == 1 { "" } else { "s" })
 }
 
-struct Chip(String, bool);
+struct Chip(String, Scene);
 impl Render for Chip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let t = theme(self.1);
         div()
             .px_3()
             .py_1()
-            .rounded_md()
-            .bg(t.panel)
+            .rounded_full()
+            .bg(t.floor)
             .border_1()
             .border_color(t.line)
+            .shadow_lg()
             .text_color(t.text)
             .text_sm()
             .child(self.0.clone())
@@ -111,8 +99,230 @@ impl Render for Chip {
 struct Dragged(u32);
 
 impl Ui {
+    /// Colours glide from the last page to this one.
+    fn scene(&self) -> Scene {
+        let k = if self.still {
+            1.
+        } else {
+            ease(self.entered.elapsed().as_secs_f32() / 0.7)
+        };
+        scene::scene(self.from).to(scene::scene(self.page), k)
+    }
+
     fn t(&self) -> Theme {
-        theme(self.dark)
+        theme(self.scene())
+    }
+
+    fn phase(&self) -> f32 {
+        if self.still {
+            0.
+        } else {
+            self.born.elapsed().as_secs_f32()
+        }
+    }
+
+    fn pose(&self, busy: bool) -> Pose {
+        let bloom = if self.still {
+            1.
+        } else {
+            self.entered.elapsed().as_secs_f32() / 1.3
+        };
+        Pose {
+            bloom: bloom.min(1.),
+            phase: self.phase(),
+            busy,
+        }
+    }
+
+    /// Keeps a scene moving, gently, and only in the window in front.
+    fn alive(&self, id: &'static str, busy: bool, d: Div) -> AnyElement {
+        if self.still || !self.active {
+            return d.into_any_element();
+        }
+        let tick = Animation::new(Duration::from_secs(60))
+            .repeat()
+            .with_max_fps(if busy { 60. } else { 30. });
+        d.with_animation(id, tick, |d, _| d).into_any_element()
+    }
+
+    fn ornament(&self, size: f32, busy: bool) -> AnyElement {
+        let (page, s, pose) = (self.page, self.scene(), self.pose(busy));
+        let d = div()
+            .relative()
+            .flex_none()
+            .size(px(size))
+            .child(
+                div()
+                    .absolute()
+                    .top(relative(0.2))
+                    .left(relative(0.2))
+                    .size(relative(0.6))
+                    .rounded_full()
+                    .shadow(vec![glow(alpha(s.b, 0.55), size * 0.22, 0.)]),
+            )
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |b, _, window, _| scene::ornament(page, s, pose, b, window),
+                )
+                .absolute()
+                .inset_0()
+                .size_full(),
+            );
+        self.alive("ornament", busy, d)
+    }
+
+    /// The one big round button of a page.
+    fn orb(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        busy: bool,
+        cx: &mut Cx,
+        f: impl Fn(&mut Ui, &mut Window, &mut Cx) + 'static,
+    ) -> AnyElement {
+        let (s, pose) = (self.scene(), self.pose(busy));
+        let ink = s.deep();
+        div()
+            .relative()
+            .flex_none()
+            .size(px(148.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |b, _, window, _| scene::halo(s, pose, b, window),
+                )
+                .absolute()
+                .inset_0()
+                .size_full(),
+            )
+            .child(
+                div()
+                    .id(id)
+                    .role(Role::Button)
+                    .aria_label(label)
+                    .tab_stop(true)
+                    .focusable()
+                    .size(px(104.))
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .bg(if busy {
+                        fade(alpha(s.a, 0.25), alpha(s.b, 0.25), 160.)
+                    } else {
+                        fade(
+                            scene::mix(s.a, rgb(0xffffff), 0.35),
+                            scene::mix(s.a, s.b, 0.35),
+                            165.,
+                        )
+                    })
+                    .border_2()
+                    .border_color(white().opacity(0.45))
+                    .text_color(if busy { white() } else { ink.into() })
+                    .font_family(DISPLAY)
+                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(20.))
+                    .shadow(vec![glow(alpha(s.a, 0.38), 26., 0.)])
+                    .hover(move |d| {
+                        d.border_color(white())
+                            .shadow(vec![glow(alpha(s.a, 0.7), 44., 4.)])
+                    })
+                    .active(|d| d.opacity(0.8))
+                    .focus_visible(|d| d.border_color(white()).border_4())
+                    .on_click(cx.listener(move |ui, _, window, cx| f(ui, window, cx)))
+                    .child(label),
+            )
+            .into_any_element()
+    }
+
+    /// Words on the left, the page's alpona on the right, the round button below.
+    fn hero(
+        &self,
+        title: &str,
+        sub: impl Into<SharedString>,
+        busy: bool,
+        extra: Option<AnyElement>,
+        orb: Option<AnyElement>,
+    ) -> AnyElement {
+        let t = self.t();
+        let (w, h) = (
+            f32::from(self.room.width) - 212.,
+            f32::from(self.room.height),
+        );
+        let flower = (w * 0.42).min(h * 0.52).min(560.);
+        let title_size = (w * 0.044).clamp(30., 52.);
+        col()
+            .flex_1()
+            .min_h_0()
+            .px_10()
+            .pb_3()
+            .child(
+                row()
+                    .flex_1()
+                    .min_h_0()
+                    .gap_8()
+                    .child(
+                        col()
+                            .id("words")
+                            .flex_1()
+                            .min_w_0()
+                            .max_h_full()
+                            .overflow_y_scroll()
+                            .gap_4()
+                            .child(
+                                div()
+                                    .id("title")
+                                    .role(Role::Heading)
+                                    .aria_label(title.to_owned())
+                                    .font_family(DISPLAY)
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_size(px(title_size))
+                                    .line_height(px(title_size * 1.15))
+                                    .child(title.to_owned()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(16.))
+                                    .line_height(px(25.))
+                                    .text_color(t.soft)
+                                    .max_w(px(440.))
+                                    .child(sub.into()),
+                            )
+                            .children(extra),
+                    )
+                    .child(self.ornament(flower, busy)),
+            )
+            .child(row().justify_center().h(px(148.)).flex_none().children(orb))
+            .into_any_element()
+    }
+
+    /// A number that counts up when it first appears.
+    fn counted(&self, id: impl Into<ElementId>, bytes: u64, size: f32) -> impl IntoElement {
+        div()
+            .font_family(DISPLAY)
+            .font_weight(FontWeight::BOLD)
+            .text_size(px(size))
+            .line_height(px(size * 1.15))
+            .whitespace_nowrap()
+            .with_animation(
+                id,
+                Animation::new(Duration::from_millis(900)).with_easing(ease_out_quint()),
+                move |d, k| d.child(human((bytes as f64 * k as f64) as u64)),
+            )
+    }
+
+    fn card(&self) -> Div {
+        let t = self.t();
+        col()
+            .rounded(px(16.))
+            .border_1()
+            .border_color(t.line)
+            .bg(fade(white().opacity(0.11), white().opacity(0.055), 170.))
     }
 
     fn button(
@@ -131,9 +341,9 @@ impl Ui {
             .tab_stop(true)
             .focusable()
             .flex_none()
-            .px_3()
+            .px(px(14.))
             .py(px(5.))
-            .rounded_md()
+            .rounded_full()
             .text_sm()
             .whitespace_nowrap()
             .cursor_pointer()
@@ -143,11 +353,11 @@ impl Ui {
             .child(label);
         match look {
             Style2::Main => b
-                .bg(t.accent)
-                .border_color(t.accent)
-                .text_color(white())
+                .bg(white())
+                .border_color(white())
+                .text_color(t.floor)
                 .font_weight(FontWeight::SEMIBOLD)
-                .hover(move |s| s.bg(t.accent.opacity(0.88))),
+                .hover(|s| s.shadow(vec![glow(white().opacity(0.45), 14., 0.)])),
             Style2::Plain => b
                 .bg(t.panel)
                 .border_color(t.line)
@@ -187,7 +397,7 @@ impl Ui {
             .items_center()
             .justify_center()
             .size(px(18.))
-            .rounded(px(5.))
+            .rounded(px(6.))
             .border_1()
             .border_color(if full { t.text } else { t.soft })
             .when(full, |d| d.bg(t.text))
@@ -195,7 +405,7 @@ impl Ui {
             .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .cursor_pointer()
-            .focus_visible(move |s| s.border_color(t.accent))
+            .focus_visible(move |s| s.border_color(t.warn))
             .child(match on {
                 Some(true) => "✓",
                 Some(false) => "",
@@ -216,8 +426,10 @@ impl Ui {
                     .id("title")
                     .role(Role::Heading)
                     .aria_label(title.to_owned())
-                    .text_size(px(24.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(30.))
+                    .line_height(px(38.))
+                    .font_family(DISPLAY)
+                    .font_weight(FontWeight::BOLD)
                     .child(title.to_owned()),
             )
             .child(
@@ -248,7 +460,11 @@ impl Ui {
         };
         div()
             .flex_none()
-            .w(px(58.))
+            .w(px(64.))
+            .py(px(2.))
+            .rounded_full()
+            .bg(c.opacity(0.16))
+            .text_center()
             .text_xs()
             .text_color(c)
             .child(name)
@@ -284,7 +500,7 @@ impl Ui {
             .gap_3()
             .h(px(32.))
             .px_3()
-            .rounded_md()
+            .rounded(px(10.))
             .hover(move |s| s.bg(t.hover))
             .child(if locked {
                 div().size(px(18.)).flex_none().into_any_element()
@@ -318,43 +534,84 @@ impl Ui {
     // ------------------------------------------------------------ frame
 
     fn sidebar(&self, cx: &mut Cx) -> impl IntoElement {
-        let t = self.t();
+        let (t, s) = (self.t(), self.scene());
+        const STEP: f32 = 42.;
+        let at = PAGES.iter().position(|p| p.0 == self.page).unwrap_or(0);
         col()
-            .w(px(188.))
+            .w(px(212.))
             .flex_none()
-            .pt(px(56.))
+            .pt(px(60.))
             .pb_4()
             .px_3()
-            .gap(px(2.))
+            .bg(black().opacity(0.16))
             .border_r_1()
-            .border_color(t.line)
-            .bg(t.panel)
-            .children(PAGES.iter().enumerate().map(|(i, &(p, name))| {
-                let on = self.page == p;
-                div()
-                    .id(("page", i))
-                    .role(Role::Tab)
-                    .aria_label(name)
-                    .aria_selected(on)
-                    .tab_stop(true)
-                    .focusable()
-                    .px_3()
-                    .py(px(6.))
-                    .rounded_md()
-                    .border_1()
-                    .border_color(transparent_black())
-                    .focus_visible(move |s| s.border_color(t.text))
-                    .text_sm()
-                    .cursor_pointer()
-                    .text_color(if on { t.text } else { t.soft })
-                    .when(on, |d| d.bg(t.hover).font_weight(FontWeight::SEMIBOLD))
-                    .hover(move |s| s.text_color(t.text))
-                    .on_click(cx.listener(move |ui, _, window, cx| {
-                        ui.show(p, cx);
-                        window.focus(&ui.focus, cx);
-                    }))
-                    .child(name)
-            }))
+            .border_color(white().opacity(0.07))
+            .child(
+                col()
+                    .relative()
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .h(px(STEP - 4.))
+                            .rounded(px(12.))
+                            .bg(fade(white().opacity(0.24), white().opacity(0.10), 100.))
+                            .border_1()
+                            .border_color(white().opacity(0.16))
+                            .with_spring(
+                                "here",
+                                SpringAnimation::new(SpringConfig::new(420., 32., 1.))
+                                    .to(px(at as f32 * STEP))
+                                    .with_epsilon(0.25),
+                                |d, y| d.top(y),
+                            ),
+                    )
+                    .children(PAGES.iter().enumerate().map(|(i, &(p, name))| {
+                        let on = self.page == p;
+                        let ink = if on {
+                            scene::mix(s.a, rgb(0xffffff), 0.3).into()
+                        } else {
+                            t.soft
+                        };
+                        row()
+                            .id(("page", i))
+                            .role(Role::Tab)
+                            .aria_label(name)
+                            .aria_selected(on)
+                            .tab_stop(true)
+                            .focusable()
+                            .relative()
+                            .h(px(STEP - 4.))
+                            .mb(px(4.))
+                            .px_3()
+                            .gap_3()
+                            .rounded(px(12.))
+                            .border_1()
+                            .border_color(transparent_black())
+                            .focus_visible(move |s| s.border_color(t.text))
+                            .text_sm()
+                            .cursor_pointer()
+                            .text_color(if on { t.text } else { t.soft })
+                            .when(on, |d| d.font_weight(FontWeight::SEMIBOLD))
+                            .when(!on, |d| {
+                                d.hover(|s| s.bg(white().opacity(0.06)).text_color(white()))
+                            })
+                            .on_click(cx.listener(move |ui, _, window, cx| {
+                                ui.show(p, cx);
+                                window.focus(&ui.focus, cx);
+                            }))
+                            .child(
+                                canvas(
+                                    |_, _, _| (),
+                                    move |b, _, window, _| scene::icon(p, b, ink, window),
+                                )
+                                .size(px(18.))
+                                .flex_none(),
+                            )
+                            .child(name)
+                    })),
+            )
             .child(div().flex_1())
             .child(
                 row()
@@ -370,26 +627,43 @@ impl Ui {
                     .focusable()
                     .gap_3()
                     .p_3()
-                    .rounded_md()
+                    .rounded(px(14.))
+                    .bg(t.panel)
                     .border_1()
-                    .border_color(if self.dry { t.good } else { t.line })
+                    .border_color(if self.dry {
+                        t.good.opacity(0.55)
+                    } else {
+                        t.line
+                    })
                     .focus_visible(move |s| s.border_color(t.text))
                     .cursor_pointer()
                     .on_click(cx.listener(|ui, _, _, cx| ui.set_dry(!ui.dry, cx)))
                     .child(
                         div()
+                            .relative()
                             .flex_none()
-                            .w(px(30.))
-                            .h(px(18.))
-                            .p(px(2.))
+                            .w(px(36.))
+                            .h(px(21.))
                             .rounded_full()
-                            .bg(if self.dry { t.good } else { t.soft })
+                            .bg(if self.dry {
+                                t.good
+                            } else {
+                                white().opacity(0.25)
+                            })
                             .child(
                                 div()
-                                    .size(px(14.))
+                                    .absolute()
+                                    .top(px(2.))
+                                    .size(px(17.))
                                     .rounded_full()
-                                    .bg(t.panel)
-                                    .when(self.dry, |d| d.ml(px(12.))),
+                                    .bg(if self.dry { t.floor } else { white() })
+                                    .with_spring(
+                                        "knob",
+                                        SpringAnimation::new(SpringConfig::new(520., 30., 1.))
+                                            .to(px(if self.dry { 17. } else { 2. }))
+                                            .with_epsilon(0.1),
+                                        |d, x| d.left(x),
+                                    ),
                             ),
                     )
                     .child(
@@ -410,17 +684,25 @@ impl Ui {
     }
 
     fn collector(&self, cx: &mut Cx) -> impl IntoElement {
-        let t = self.t();
+        let (t, s) = (self.t(), self.scene());
         let n = self.picked.len() as u64;
         row()
             .id("collector")
             .flex_none()
-            .h(px(56.))
-            .px_5()
+            .h(px(54.))
+            .mx_5()
+            .mb_4()
+            .pl_5()
+            .pr_3()
             .gap_3()
-            .border_t_1()
+            .rounded(px(18.))
+            .border_1()
             .border_color(t.line)
-            .bg(t.panel)
+            .bg(if n > 0 {
+                fade(alpha(s.b, 0.42), alpha(s.a, 0.26), 90.)
+            } else {
+                t.panel.into()
+            })
             .drag_over::<Dragged>(move |s, _, _, _| s.bg(t.hover))
             .on_drop(cx.listener(|ui, d: &Dragged, _, cx| {
                 let known = ui
@@ -475,60 +757,77 @@ impl Ui {
 
     fn welcome(&self, cx: &mut Cx) -> AnyElement {
         let t = self.t();
-        col()
-            .flex_1()
-            .p_8()
-            .gap_6()
-            .child(self.header("Where did the space go?", "Pick a disk to draw its map. Scanning only reads; nothing is changed."))
-            .when(!self.access, |d| {
-                d.child(
-                    row()
-                        .gap_4()
-                        .p_4()
-                        .rounded_lg()
-                        .border_1()
-                        .border_color(t.warn)
-                        .child(col().flex_1().min_w_0().gap_1().child(div().font_weight(FontWeight::SEMIBOLD).child("Alpona cannot see every folder yet")).child(
-                            div().text_sm().text_color(t.soft).child("Turn on Alpona under Full Disk Access. Without it, macOS hides Mail, Safari, the Trash and other folders, and may ask about each one."),
-                        ))
-                        .child(self.button("access", "Open settings", Style2::Plain, cx, |_, _, cx| {
-                            cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
-                        })),
-                )
-            })
-            .child(col().gap_3().children(self.volumes.iter().enumerate().map(|(i, v)| {
-                let (used, v2) = (v.total - v.free, v.clone());
-                let share = used as f32 / v.total.max(1) as f32;
-                row()
-                    .gap_5()
-                    .p_4()
-                    .rounded_lg()
-                    .bg(t.panel)
-                    .border_1()
-                    .border_color(t.line)
-                    .child(
-                        col()
-                            .flex_1()
-                            .min_w_0()
-                            .gap_2()
-                            .child(row().justify_between().child(div().font_weight(FontWeight::SEMIBOLD).child(v.name.clone())).child(div().text_sm().text_color(t.soft).child(format!("{} free of {}", human(v.free), human(v.total)))))
-                            .child(div().h(px(8.)).w_full().rounded_full().bg(t.hover).child(div().h_full().rounded_full().w(relative(share)).bg(map::pigment(if share > 0.9 { 1 } else { 2 + i })))),
-                    )
-                    .child(self.button(("scan", i), "Scan", if i == 0 { Style2::Main } else { Style2::Plain }, cx, move |ui, _, cx| ui.scan_volume(v2.clone(), cx)))
-            })))
-            .child(self.button("folder", "Scan a folder…", Style2::Quiet, cx, |_, _, cx| {
-                let ask = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Scan".into()) });
+        let s = self.scene();
+        let folder = self.button(
+            "folder",
+            "Scan a folder…",
+            Style2::Quiet,
+            cx,
+            |_, _, cx| {
+                let ask = cx.prompt_for_paths(PathPromptOptions {
+                    files: false,
+                    directories: true,
+                    multiple: false,
+                    prompt: Some("Scan".into()),
+                });
                 cx.spawn(async move |ui, cx| {
                     if let Ok(Ok(Some(p))) = ask.await {
                         let path = p[0].clone();
-                        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                        let name = path
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned();
                         // No capacity: "hidden space" has no meaning for one folder.
-                        ui.update(cx, |ui, cx| ui.scan_volume(Volume { path, name, total: 0, free: 0 }, cx)).ok();
+                        ui.update(cx, |ui, cx| {
+                            ui.scan_volume(
+                                Volume {
+                                    path,
+                                    name,
+                                    total: 0,
+                                    free: 0,
+                                },
+                                cx,
+                            )
+                        })
+                        .ok();
                     }
                 })
                 .detach();
-            }).self_start())
-            .into_any_element()
+            },
+        );
+        let extra = col()
+            .gap_3()
+            .max_w(px(480.))
+            .child(col().id("disks").gap_2().max_h(px(230.)).overflow_y_scroll().children(self.volumes.iter().enumerate().map(|(i, v)| {
+                let (used, v2) = (v.total - v.free, v.clone());
+                let share = used as f32 / v.total.max(1) as f32;
+                let bar = if share > 0.9 { fade(rgb(0xff8a5c), rgb(0xff4f6d), 90.) } else { fade(s.b, s.a, 90.) };
+                self.card().flex_none().flex_row().items_center().gap_4().p_4()
+                    .child(
+                        col().flex_1().min_w_0().gap_2()
+                            .child(row().justify_between().gap_3().child(div().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(v.name.clone())).child(div().flex_none().text_xs().text_color(t.soft).child(format!("{} free of {}", human(v.free), human(v.total)))))
+                            .child(div().h(px(8.)).w_full().rounded_full().bg(black().opacity(0.25)).child(
+                                div().h_full().rounded_full().bg(bar).with_animation(("fill", i), Animation::new(Duration::from_millis(1100)).with_easing(ease_out_quint()), move |d, k| d.w(relative(share * k))),
+                            )),
+                    )
+                    .when(i > 0, |d| d.child(self.button(("scan", i), "Scan", Style2::Plain, cx, move |ui, _, cx| ui.scan_volume(v2.clone(), cx))))
+            })))
+            .child(row().child(folder))
+            .when(!self.access, |d| {
+                d.child(
+                    row().gap_3().p_3().pl_4().rounded(px(16.)).bg(t.warn.opacity(0.12)).border_1().border_color(t.warn.opacity(0.4))
+                        .child(col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Alpona cannot see every folder yet")).child(div().text_xs().text_color(t.soft).child("Turn on Full Disk Access, or macOS hides Mail, Safari, the Trash and more.")))
+                        .child(self.button("access", "Open settings", Style2::Plain, cx, |_, _, cx| cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"))),
+                )
+            })
+            .into_any_element();
+        let orb = self.volumes.first().cloned().map(|v| {
+            self.orb("scan-main", "Scan", false, cx, move |ui, _, cx| {
+                ui.scan_volume(v.clone(), cx)
+            })
+        });
+        self.hero("Where did it all go?", "Scan your startup disk and watch its map open, ring by ring. Scanning only reads; nothing is changed.", false, Some(extra), orb)
     }
 
     fn the_map(&mut self, window: &mut Window, cx: &mut Cx) -> AnyElement {
@@ -541,7 +840,18 @@ impl Ui {
             self.zoom = None;
         }
         let scanning = self.scanning();
-        if zoom.is_some() || (scanning && !self.still) {
+        if self.hover != self.hover_seen {
+            (self.hover_seen, self.hover_at) = (self.hover, Instant::now());
+        }
+        let since = |t: Instant, secs: f32| {
+            if self.still {
+                1.
+            } else {
+                (t.elapsed().as_secs_f32() / secs).min(1.)
+            }
+        };
+        let (lift, bloom) = (since(self.hover_at, 0.16), since(self.started, 1.4));
+        if zoom.is_some() || lift < 1. || bloom < 1. || (scanning && !self.still) {
             window.request_animation_frame();
         }
         let sweep = scanning.then(|| {
@@ -556,7 +866,10 @@ impl Ui {
             zoom,
             sweep,
             ink: t.text,
+            lift: ease(lift),
+            bloom,
         };
+        let s = self.scene();
         let (arcs, cell) = (self.arcs.clone(), self.map_bounds.clone());
 
         let (title, size, picked) = {
@@ -603,6 +916,8 @@ impl Ui {
             };
             (mid.0, mid.1, picked)
         };
+        // Radius of the hole; a guess until the first frame has measured the map.
+        let inner = map::hole(self.map_bounds.get()).unwrap_or(68.);
         let label = format!(
             "Ring map of {title}, {}. The list beside it has the same items.",
             human(size)
@@ -650,6 +965,19 @@ impl Ui {
                 }),
             )
             .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(div().size(px(240.)).rounded_full().shadow(vec![glow(
+                        alpha(s.b, 0.5),
+                        120.,
+                        0.,
+                    )])),
+            )
+            .child(
                 canvas(
                     move |b, _, _| cell.set(b),
                     move |b, _, window, _| map::paint(&arcs, &picked, &look, b, window),
@@ -666,12 +994,14 @@ impl Ui {
                     .justify_center()
                     .child(
                         col()
-                            .w(px(112.))
+                            .w(px(inner * 1.64))
                             .items_center()
                             .child(
                                 div()
-                                    .text_size(px(21.))
-                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_size(px(inner * 0.35))
+                                    .line_height(px(inner * 0.44))
+                                    .font_family(DISPLAY)
+                                    .font_weight(FontWeight::BOLD)
                                     .child(human(size)),
                             )
                             .child(
@@ -736,9 +1066,9 @@ impl Ui {
             .aria_value(self.query.clone())
             .track_focus(&self.search_focus)
             .tab_stop(true)
-            .h(px(30.))
-            .px_3()
-            .rounded_md()
+            .h(px(34.))
+            .px_4()
+            .rounded_full()
             .border_1()
             .border_color(if typing { t.text } else { t.line })
             .bg(t.panel)
@@ -804,9 +1134,9 @@ impl Ui {
                     .when(hidden > 0, |d| {
                         d.child(
                             col()
-                                .p_3()
+                                .p_4()
                                 .gap_1()
-                                .rounded_md()
+                                .rounded(px(16.))
                                 .bg(t.panel)
                                 .border_1()
                                 .border_color(t.line)
@@ -856,19 +1186,19 @@ impl Ui {
                     .arcs
                     .iter()
                     .find(|a| a.what == map::What::Node(id))
-                    .map_or(map::grey(self.dark), |a| a.color);
+                    .map_or(map::grey(), |a| a.color);
                 let label = format!("{name}, {}", human(n.size));
-                let (drag, dark) = (name.clone(), self.dark);
+                let (drag, scene) = (name.clone(), self.scene());
                 Some(
                     row()
                         .id(("row", id))
                         .role(Role::ListItem)
                         .aria_label(label.clone())
-                        .h(px(34.))
+                        .h(px(38.))
                         .w_full()
                         .px_3()
                         .gap_3()
-                        .rounded_md()
+                        .rounded(px(10.))
                         .cursor_pointer()
                         .when(self.cursor == i, |d| d.bg(t.hover))
                         .on_mouse_move(cx.listener(move |ui, _, _, cx| {
@@ -886,7 +1216,7 @@ impl Ui {
                             }
                         }))
                         .on_drag(Dragged(id), move |_, _, _, cx| {
-                            cx.new(|_| Chip(drag.clone(), dark))
+                            cx.new(|_| Chip(drag.clone(), scene))
                         })
                         .child(
                             self.check(("pick", id), label, Some(on), cx, move |ui, _, cx| {
@@ -907,7 +1237,14 @@ impl Ui {
                                     div()
                                         .h(px(3.))
                                         .rounded_full()
-                                        .bg(color)
+                                        .bg(fade(
+                                            color,
+                                            Hsla {
+                                                l: (color.l + 0.12).min(0.92),
+                                                ..color
+                                            },
+                                            90.,
+                                        ))
                                         .w(relative((n.size as f32 / top as f32).max(0.01))),
                                 ),
                         )
@@ -929,23 +1266,23 @@ impl Ui {
         let page = self.page("smart").overflow_y_scroll();
         let found = match &self.junk {
             Load::None => {
-                return page
-                    .child(self.header("Smart Scan", "Finds caches, logs, old installers and build leftovers. You see every item before anything happens."))
-                    .child(self.button("go", "Start Smart Scan", Style2::Main, cx, |ui, _, cx| ui.smart_scan(cx)).self_start())
-                    .into_any_element();
+                let orb = self.orb("go", "Scan", false, cx, |ui, _, cx| ui.smart_scan(cx));
+                return self.hero("Sweep your Mac clean", "Smart Scan finds caches, logs, old installers and build leftovers. You see every item before anything happens.", false, None, Some(orb));
             }
             Load::Busy => {
-                return page
-                    .child(self.header("Smart Scan", ""))
-                    .child(self.empty("Looking for items that are safe to remove…"))
-                    .into_any_element();
+                return self.hero(
+                    "Sweeping your files",
+                    "Looking for items that are safe to remove…",
+                    true,
+                    None,
+                    None,
+                );
             }
             Load::Ready(f) => f,
         };
         let total: u64 = found.iter().map(Found::size).sum();
         let sub = format!(
-            "{} found. Items marked Safe are rebuilt by their apps, so they are ticked already.{}",
-            human(total),
+            "found. Items marked Safe are rebuilt by their apps, so they are ticked already.{}",
             if self.scanning() {
                 " The disk scan is still running."
             } else {
@@ -958,39 +1295,99 @@ impl Ui {
                 groups.push(&f.rule.group);
             }
         }
+        let sum = |g: &str| {
+            found
+                .iter()
+                .filter(|f| f.rule.group == g)
+                .map(Found::size)
+                .sum::<u64>()
+        };
+        groups.sort_by_key(|g| std::cmp::Reverse(sum(g)));
+        let parts: Vec<(&str, u64, Hsla)> = groups
+            .into_iter()
+            .enumerate()
+            .map(|(i, g)| (g, sum(g), map::pigment(i)))
+            .collect();
         page.child(
             row()
-                .justify_between()
-                .items_start()
-                .child(self.header("Smart Scan", sub))
+                .gap_6()
+                .child(
+                    col()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .id("title")
+                                .role(Role::Heading)
+                                .aria_label("Smart Scan")
+                                .child(self.counted("found", total, 60.)),
+                        )
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(t.soft)
+                                .max_w(px(460.))
+                                .child(sub),
+                        ),
+                )
+                .child(self.ornament(150., false))
                 .child(
                     self.button("again", "Scan again", Style2::Plain, cx, |ui, _, cx| {
                         ui.smart_scan(cx)
-                    }),
+                    })
+                    .self_start(),
                 ),
         )
-        .children(groups.into_iter().map(|g| {
+        // One bar, a slice per group; the same colours mark the groups below.
+        .child(row().flex_none().h(px(14.)).w_full().gap(px(3.)).children(
+            parts.iter().enumerate().map(|(i, &(_, n, c))| {
+                let share = (n as f32 / total.max(1) as f32).max(0.008);
+                div()
+                    .h_full()
+                    .rounded_full()
+                    .bg(fade(
+                        c,
+                        Hsla {
+                            l: (c.l + 0.1).min(0.9),
+                            ..c
+                        },
+                        90.,
+                    ))
+                    .with_animation(
+                        ("slice", i),
+                        Animation::new(Duration::from_millis(900)).with_easing(ease_out_quint()),
+                        move |mut d, k| {
+                            d.style().flex_grow = Some(share * k);
+                            d
+                        },
+                    )
+            }),
+        ))
+        .children(parts.into_iter().map(|(g, n, c)| {
             col()
+                .flex_none()
                 .gap_2()
                 .child(
-                    div()
-                        .text_sm()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(t.soft)
-                        .child(g.to_owned()),
+                    row()
+                        .gap_2()
+                        .px_1()
+                        .child(div().size(px(10.)).rounded_full().bg(c))
+                        .child(
+                            div()
+                                .flex_1()
+                                .font_family(DISPLAY)
+                                .font_weight(FontWeight::BOLD)
+                                .child(g.to_owned()),
+                        )
+                        .child(div().pr_3().text_sm().text_color(t.soft).child(human(n))),
                 )
                 .child(
-                    col()
-                        .rounded_lg()
-                        .border_1()
-                        .border_color(t.line)
-                        .bg(t.panel)
-                        .children(
-                            found
-                                .iter()
-                                .filter(|f| f.rule.group == g)
-                                .map(|f| self.rule_card(f, cx)),
-                        ),
+                    self.card().children(
+                        found
+                            .iter()
+                            .filter(|f| f.rule.group == g)
+                            .map(|f| self.rule_card(f, cx)),
+                    ),
                 )
         }))
         .into_any_element()
@@ -1089,7 +1486,11 @@ impl Ui {
     fn large_page(&self, cx: &mut Cx) -> AnyElement {
         let page = self.page("large").child(self.header("Large and old files", "Your biggest files, by when you last opened or changed them. System files are left out."));
         if !self.scan.as_ref().is_some_and(|s| s.done.load(Relaxed)) {
-            return page.child(self.need_scan(cx)).into_any_element();
+            return self.need_scan(
+                "Find the heavy ones",
+                "Lists your biggest files, by when you last opened or changed them.",
+                cx,
+            );
         }
         let sizes = [
             (50_000_000, "Over 50 MB"),
@@ -1173,22 +1574,29 @@ impl Ui {
         .aria_selected(on)
     }
 
-    fn need_scan(&self, cx: &mut Cx) -> Div {
-        let d = self.empty("").flex_col().gap_4();
+    fn need_scan(&self, title: &str, sub: &str, cx: &mut Cx) -> AnyElement {
         if self.scanning() {
-            return d.child("Waiting for the disk scan to finish…");
+            return self.hero(
+                title,
+                "Waiting for the disk scan to finish…",
+                true,
+                None,
+                None,
+            );
         }
-        d.child("This page uses the disk scan.").child(self.button(
-            "scan-first",
-            "Scan the startup disk",
-            Style2::Main,
-            cx,
-            |ui, _, cx| {
-                if let Some(v) = ui.volumes.first().cloned() {
-                    ui.scan_volume(v, cx);
-                }
-            },
-        ))
+        let orb = self.orb("scan-first", "Scan", false, cx, |ui, _, cx| {
+            if let Some(v) = ui.volumes.first().cloned() {
+                ui.scan_volume(v, cx);
+                ui.show(Page::Map, cx);
+            }
+        });
+        self.hero(
+            title,
+            format!("{sub} It uses the disk map, so scan the startup disk first."),
+            false,
+            None,
+            Some(orb),
+        )
     }
 
     fn dupes_page(&self, cx: &mut Cx) -> AnyElement {
@@ -1196,37 +1604,28 @@ impl Ui {
         let page = self.page("dupes").overflow_y_scroll();
         let head = self.header("Duplicates", "Files of 1 MB or more in your home folder with exactly the same content. Alpona always keeps at least one copy.");
         if !self.scan.as_ref().is_some_and(|s| s.done.load(Relaxed)) {
-            return page
-                .child(head)
-                .child(self.need_scan(cx))
-                .into_any_element();
+            return self.need_scan(
+                "Seeing double?",
+                "Finds files with exactly the same content and always keeps one copy.",
+                cx,
+            );
         }
         let groups = match &self.dupes {
             Load::None => {
-                return page
-                    .child(head)
-                    .child(
-                        self.button("find", "Find duplicates", Style2::Main, cx, |ui, _, cx| {
-                            ui.find_dupes(cx)
-                        })
-                        .self_start(),
-                    )
-                    .into_any_element();
+                let orb = self.orb("find", "Find", false, cx, |ui, _, cx| ui.find_dupes(cx));
+                return self.hero("Seeing double?", "Finds files of 1 MB or more in your home folder with exactly the same content. Alpona always keeps at least one copy.", false, None, Some(orb));
             }
             Load::Busy => {
-                return page
-                    .child(head)
-                    .child(self.empty(format!(
-                        "Comparing files: {} read",
-                        human(self.dupes_read.load(Relaxed))
-                    )))
-                    .child(
-                        self.button("stop", "Stop", Style2::Plain, cx, |ui, _, _| {
-                            ui.dupes_stop.store(true, Relaxed)
-                        })
-                        .self_center(),
-                    )
-                    .into_any_element();
+                let orb = self.orb("stop", "Stop", true, cx, |ui, _, _| {
+                    ui.dupes_stop.store(true, Relaxed)
+                });
+                return self.hero(
+                    "Comparing files",
+                    format!("{} read so far.", human(self.dupes_read.load(Relaxed))),
+                    true,
+                    None,
+                    Some(orb),
+                );
             }
             Load::Ready(g) => g,
         };
@@ -1251,7 +1650,7 @@ impl Ui {
             .children(groups.iter().take(200).enumerate().map(|(g, group)| {
                 col()
                     .p_2()
-                    .rounded_lg()
+                    .rounded(px(16.))
                     .border_1()
                     .border_color(t.line)
                     .bg(t.panel)
@@ -1272,6 +1671,7 @@ impl Ui {
                 .child(self.empty("Reading your apps…"))
                 .into_any_element();
         };
+        let ink = self.scene();
         let line = |on: bool, id: usize| {
             row()
                 .id(("app", id))
@@ -1280,9 +1680,9 @@ impl Ui {
                 .focusable()
                 .flex_none()
                 .gap_3()
-                .h(px(46.))
+                .h(px(52.))
                 .px_3()
-                .rounded_md()
+                .rounded(px(10.))
                 .cursor_pointer()
                 .border_1()
                 .border_color(transparent_black())
@@ -1309,6 +1709,22 @@ impl Ui {
                 line(self.app == Some(i), i)
                     .aria_label(format!("{}, {}", a.name, human(a.size)))
                     .on_click(cx.listener(move |ui, _, _, cx| ui.open_app(Some(i), cx)))
+                    .child(match self.icons.get(i).cloned().flatten() {
+                        Some(pic) => img(pic).size(px(34.)).flex_none().into_any_element(),
+                        None => div()
+                            .size(px(30.))
+                            .mx(px(2.))
+                            .flex_none()
+                            .rounded(px(8.))
+                            .bg(fade(ink.a, ink.b, 160.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_color(t.floor)
+                            .font_weight(FontWeight::BOLD)
+                            .child(a.name.chars().next().unwrap_or(' ').to_string())
+                            .into_any_element(),
+                    })
                     .child(
                         col()
                             .flex_1()
@@ -1332,7 +1748,7 @@ impl Ui {
             .overflow_y_scroll()
             .p_3()
             .gap_1()
-            .rounded_lg()
+            .rounded(px(16.))
             .bg(t.panel)
             .border_1()
             .border_color(t.line);
@@ -1417,7 +1833,7 @@ impl Ui {
         }
         page.child(
             col()
-                .rounded_lg()
+                .rounded(px(16.))
                 .border_1()
                 .border_color(t.line)
                 .bg(t.panel)
@@ -1475,7 +1891,7 @@ impl Ui {
                 col()
                     .gap_2()
                     .p_4()
-                    .rounded_lg()
+                    .rounded(px(16.))
                     .border_1()
                     .border_color(t.line)
                     .bg(t.panel)
@@ -1508,9 +1924,7 @@ impl Ui {
         let t = self.t();
         let page = self.page("history").overflow_y_scroll().child(self.header("History", "Everything Alpona removed from this Mac. Items in the Trash can go back to where they were."));
         if self.history.is_empty() {
-            return page
-                .child(self.empty("Nothing has been removed yet."))
-                .into_any_element();
+            return self.hero("Nothing removed yet", "Everything Alpona removes from this Mac is listed here, and items in the Trash can go back to where they were.", false, None, None);
         }
         page.child(
             col().children(self.history.iter().take(500).enumerate().map(|(i, r)| {
@@ -1558,6 +1972,7 @@ impl Ui {
 
     fn review_sheet(&self, r: &Review, cx: &mut Cx) -> AnyElement {
         let t = self.t();
+        let s = self.scene();
         let sheet = col()
             .id("sheet")
             .role(Role::Dialog)
@@ -1568,11 +1983,11 @@ impl Ui {
             .max_h(relative(0.92))
             .p_6()
             .gap_4()
-            .rounded_xl()
-            .bg(t.floor)
+            .rounded(px(24.))
+            .bg(fade(scene::mix(s.deep(), s.b, 0.14), s.deep(), 170.))
             .border_1()
-            .border_color(t.line)
-            .shadow_lg();
+            .border_color(white().opacity(0.2))
+            .shadow(vec![glow(black().opacity(0.5), 60., 0.)]);
         let wrap = |s: Stateful<Div>| {
             div()
                 .absolute()
@@ -1583,6 +1998,11 @@ impl Ui {
                 .bg(black().opacity(0.45))
                 .occlude()
                 .child(s)
+                .with_animation(
+                    "sheet-in",
+                    Animation::new(Duration::from_millis(260)).with_easing(ease_out_quint()),
+                    |d, k| d.opacity(k).pt(px(28. * (1. - k))),
+                )
                 .into_any_element()
         };
         let Load::Ready(plan) = &r.plan else {
@@ -1668,7 +2088,7 @@ impl Ui {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .rounded_lg()
+            .rounded(px(16.))
             .border_1()
             .border_color(t.line)
             .bg(t.panel)
@@ -1819,7 +2239,13 @@ impl Ui {
         });
         wrap(
             sheet
-                .child(self.header(&title, sub))
+                .child(
+                    row()
+                        .gap_4()
+                        .justify_between()
+                        .child(self.header(&title, sub).flex_1().min_w_0())
+                        .child(self.ornament(92., r.running)),
+                )
                 .child(list)
                 .children(note)
                 .child(foot),
@@ -1840,6 +2266,12 @@ fn said(o: &Outcome) -> &'static str {
 
 impl Render for Ui {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.active = window.is_window_active();
+        self.room = window.viewport_size();
+        let entering = self.entered.elapsed().as_secs_f32() < 1.4;
+        if entering && !self.still {
+            window.request_animation_frame();
+        }
         let t = self.t();
         let page = match self.page {
             Page::Map => self.map_page(window, cx),
@@ -1863,17 +2295,26 @@ impl Render for Ui {
             .relative()
             .size_full()
             .flex()
-            .bg(t.floor)
             .text_color(t.text)
-            .child(self.sidebar(cx))
+            .child(scene::backdrop(self.scene(), self.phase()))
+            .child(self.sidebar(cx).into_any_element())
             .child(
                 col()
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
                     .child(div().h(px(14.)).flex_none())
-                    .child(col().flex_1().min_h_0().child(page))
-                    .child(self.collector(cx)),
+                    .child(col().flex_1().min_h_0().child(page).with_animation(
+                        ("enter", self.page as usize),
+                        Animation::new(Duration::from_millis(380)).with_easing(ease_out_quint()),
+                        |d, k| d.opacity(k),
+                    ))
+                    .when(
+                        !self.picked.is_empty()
+                            || self.note.is_some()
+                            || (self.page == Page::Map && self.scan.is_some()),
+                        |d| d.child(self.collector(cx)),
+                    ),
             )
             .children(self.review.as_ref().map(|r| self.review_sheet(r, cx)))
     }

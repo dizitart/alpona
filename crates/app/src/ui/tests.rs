@@ -212,13 +212,8 @@ fn every_page_draws(cx: &mut TestAppContext) {
     let (ui, cx) = window(&h, cx);
     ui.update(cx, |ui, cx| ui.smart_scan(cx));
     for (page, _) in PAGES {
-        for dark in [false, true] {
-            ui.update(cx, |ui, cx| {
-                ui.dark = dark;
-                ui.show(page, cx);
-            });
-            cx.run_until_parked();
-        }
+        ui.update(cx, |ui, cx| ui.show(page, cx));
+        cx.run_until_parked();
     }
     ui.read_with(cx, |ui, _| {
         let ids: Vec<_> = ui

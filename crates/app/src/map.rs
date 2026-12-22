@@ -1,6 +1,9 @@
 //! The ring map: geometry, hit testing and painting. Drawn like an alpona, outward from the centre.
 use alpona_core::{list::Kind, scan::Tree};
-use gpui::{Bounds, Hsla, Path, PathBuilder, Pixels, Point, Window, hsla, point, px};
+use gpui::{
+    Bounds, Hsla, Path, PathBuilder, Pixels, Point, Window, hsla, linear_color_stop,
+    linear_gradient, point, px, rgb,
+};
 use std::f32::consts::{PI, TAU};
 
 pub const DEPTH: usize = 5;
@@ -27,25 +30,17 @@ pub struct Arc {
     pub more: bool,
 }
 
-/// Natural pigments: turmeric, vermilion, indigo, leaf, lotus, peacock, brinjal, clay.
-const PIGMENTS: [(f32, f32, f32); 8] = [
-    (40., 0.72, 0.53),
-    (13., 0.66, 0.52),
-    (229., 0.43, 0.53),
-    (110., 0.32, 0.47),
-    (339., 0.54, 0.64),
-    (184., 0.50, 0.40),
-    (281., 0.30, 0.47),
-    (24., 0.35, 0.60),
+/// Festival powders: marigold, vermilion, lotus, violet, sky, peacock, leaf, turmeric.
+const PIGMENTS: [u32; 8] = [
+    0xffb938, 0xff6a4d, 0xff6cab, 0xa57cff, 0x4eaeff, 0x2ad3c1, 0x86dd72, 0xffdf6b,
 ];
 
 pub fn pigment(i: usize) -> Hsla {
-    let (h, s, l) = PIGMENTS[i % PIGMENTS.len()];
-    hsla(h / 360., s, l, 1.)
+    rgb(PIGMENTS[i % PIGMENTS.len()]).into()
 }
 
-pub fn grey(dark: bool) -> Hsla {
-    hsla(0.6, 0.04, if dark { 0.38 } else { 0.72 }, 1.)
+pub fn grey() -> Hsla {
+    hsla(0.68, 0.30, 0.74, 0.30)
 }
 
 /// Children worth showing, largest first.
@@ -58,7 +53,7 @@ pub fn sorted(tree: &Tree, id: u32) -> Vec<u32> {
     v
 }
 
-pub fn layout(tree: &Tree, at: u32, hidden: u64, dark: bool) -> Vec<Arc> {
+pub fn layout(tree: &Tree, at: u32, hidden: u64) -> Vec<Arc> {
     let total = tree.nodes[at as usize].size + hidden;
     let mut out = Vec::new();
     if total == 0 {
@@ -80,8 +75,8 @@ pub fn layout(tree: &Tree, at: u32, hidden: u64, dark: bool) -> Vec<Arc> {
                 Some(b) => {
                     let step = if i % 2 == 0 { 0.035 } else { 0.065 };
                     Hsla {
-                        l: (b.l + step).min(0.80),
-                        s: b.s * 0.94,
+                        l: (b.l + step).min(0.86),
+                        s: b.s * 0.97,
                         ..b
                     }
                 }
@@ -106,7 +101,7 @@ pub fn layout(tree: &Tree, at: u32, hidden: u64, dark: bool) -> Vec<Arc> {
                 depth,
                 a0: a,
                 a1: end,
-                color: grey(dark).opacity(0.55),
+                color: grey().opacity(0.55),
                 more: false,
             });
         }
@@ -118,7 +113,7 @@ pub fn layout(tree: &Tree, at: u32, hidden: u64, dark: bool) -> Vec<Arc> {
             depth: 0,
             a0: TAU - span,
             a1: TAU,
-            color: grey(dark),
+            color: grey(),
             more: false,
         });
     }
@@ -147,6 +142,12 @@ pub fn hit(arcs: &[Arc], b: Bounds<Pixels>, p: Point<Pixels>) -> Option<Option<W
 
 pub fn radius(b: Bounds<Pixels>) -> f32 {
     f32::from(b.size.width.min(b.size.height)) / 2. - 6.
+}
+
+/// Radius of the middle, where the size is written. `None` before the map has a place.
+pub fn hole(b: Bounds<Pixels>) -> Option<f32> {
+    let r = radius(b) * CENTRE;
+    (r > 10.).then_some(r)
 }
 
 /// A move into or out of a folder. `t` runs from 0 to 1.
@@ -198,6 +199,10 @@ pub struct Look {
     /// 0 to 1 while the scan runs: a line sweeps round the centre.
     pub sweep: Option<f32>,
     pub ink: Hsla,
+    /// How far the item under the pointer has risen, 0 to 1.
+    pub lift: f32,
+    /// 0 to 1 as a new map opens from the centre.
+    pub bloom: f32,
 }
 
 pub fn paint(arcs: &[Arc], picked: &[bool], look: &Look, b: Bounds<Pixels>, window: &mut Window) {
@@ -208,25 +213,47 @@ pub fn paint(arcs: &[Arc], picked: &[bool], look: &Look, b: Bounds<Pixels>, wind
         if let Some(z) = look.zoom {
             (a0, a1) = (z.apply(a0), z.apply(a1));
         }
-        let (r0, r1) = (
-            r * ring(s.depth as f32) + gap,
-            r * ring(s.depth as f32 + 1.) - gap,
-        );
+        let on = look.hover == Some(s.what);
+        // Rings open one after another.
+        let k = 1. - (1. - (look.bloom * 2. - s.depth as f32 * 0.22).clamp(0., 1.)).powi(3);
+        if k < 0.02 {
+            continue;
+        }
+        let r0 = r * ring(s.depth as f32) + gap;
+        let r1 = r0
+            + (r * ring(s.depth as f32 + 1.) - gap - r0) * k
+            + if on { 5. * look.lift } else { 0. };
         let trim = (gap / r0).min((a1 - a0) * 0.25);
         if a1 - a0 < 0.002 {
             continue;
         }
-        let on = look.hover == Some(s.what);
         let color = match (on, look.hover.is_some()) {
             (true, _) => Hsla {
                 l: (s.color.l + 0.12).min(0.9),
                 ..s.color
             },
-            (_, true) => s.color.opacity(0.78),
+            (_, true) => s.color.opacity(1. - 0.16 * look.lift),
             _ => s.color,
         };
         if let Some(p) = segment(c, r0, r1, a0 + trim, a1 - trim) {
-            window.paint_path(p, color);
+            // Each piece brightens towards the rim. Very wide ones have no single outward direction.
+            let deg = if a1 - a0 < PI * 0.8 {
+                ((a0 + a1) / 2.).to_degrees()
+            } else {
+                160.
+            };
+            let rim = Hsla {
+                l: (color.l + 0.09).min(0.93),
+                ..color
+            };
+            let root = Hsla {
+                l: color.l * 0.86,
+                ..color
+            };
+            window.paint_path(
+                p,
+                linear_gradient(deg, linear_color_stop(root, 0.), linear_color_stop(rim, 1.)),
+            );
         }
         // Chosen items get a bright edge as well, so colour is not the only sign.
         if picked[i]
@@ -245,8 +272,12 @@ pub fn paint(arcs: &[Arc], picked: &[bool], look: &Look, b: Bounds<Pixels>, wind
     }
     if let Some(t) = look.sweep {
         let a = t * TAU;
-        if let Some(p) = segment(c, r * CENTRE - 6., r * CENTRE - 3., a, a + 1.1) {
-            window.paint_path(p, look.ink.opacity(0.8));
+        // A comet with a fading tail.
+        for i in 0..12 {
+            let a = a - i as f32 * 0.13;
+            if let Some(p) = segment(c, r * CENTRE - 7., r * CENTRE - 3., a, a + 0.135) {
+                window.paint_path(p, look.ink.opacity(0.95 * (1. - i as f32 / 12.)));
+            }
         }
     }
 }
@@ -263,7 +294,7 @@ mod tests {
             depth,
             a0,
             a1,
-            color: grey(true),
+            color: grey(),
             more: false,
         };
         let arcs = [

@@ -10,7 +10,7 @@ The ordered build plan. Design and reasons: ARCHITECTURE.md. `[H]` = only the ow
 | M0 | Toolchain, workspace, risk spikes | partly: workspace and CI file written; CI never run (nothing pushed); GPUI not tried on Windows or Linux |
 | M1 | Scan engine on macOS + CLI | built; totals match `du`; 4x-speed check on the home folder not done as specified |
 | M2 | Clean engine: dry run, Trash, protection, log | built, tests pass; no crash-in-mid-run test |
-| M3 | App shell and disk map | built; not tried with VoiceOver; owner has not approved the look; no Quick Look |
+| M3 | App shell and disk map | built; redrawn 2026-12-23 after the owner rejected the first look, approval open; idle CPU is 3 to 4% in front by choice; not tried with VoiceOver |
 | M4 | Junk cleanup + Smart Scan (macOS) | built; only dry runs on real files; owner review open |
 | M5 | Full access: system folders through the helper | built with an administrator prompt instead of a helper; never run as root; no security review |
 | M6 | Large and old files, duplicates | built, tests pass |
@@ -60,7 +60,7 @@ Built before any UI can call it, because this is the part that can destroy data.
 - Dry-run switch in the title bar, **on at first launch**. While on, the app cannot delete.
 - Full keyboard use, screen-reader labels, reduced motion, colour never the only signal.
 
-**Verify:** 3,000 segments animate at the display's refresh rate; idle CPU 0%; first window under 500 ms; app memory without scan data under 100 MB; whole flow done by keyboard alone and once with VoiceOver; owner approves.
+**Verify:** 3,000 segments animate at the display's refresh rate; idle CPU 0% in the background and under 5% in front; first window under 500 ms; app memory without scan data under 100 MB; whole flow done by keyboard alone and once with VoiceOver; owner approves.
 
 ## M4: Junk cleanup + Smart Scan (macOS)
 - Rules are data (`rules/macos.toml`), each with an id, paths, age limit, plain-language explanation and a safety level: *safe* (rebuilt automatically), *review*, *careful* (never preselected).

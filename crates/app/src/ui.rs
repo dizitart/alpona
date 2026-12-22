@@ -24,6 +24,7 @@ use std::{
 };
 
 mod pages;
+mod scene;
 #[cfg(feature = "shots")]
 pub mod shots;
 #[cfg(test)]
@@ -92,6 +93,13 @@ pub struct Ui {
     focus: FocusHandle,
     search_focus: FocusHandle,
     page: Page,
+    /// The page before this one, and when this one opened: colours glide between them.
+    from: Page,
+    entered: Instant,
+    born: Instant,
+    /// This window is in front. Nothing moves by itself otherwise.
+    active: bool,
+    room: Size<Pixels>,
     /// While set, nothing in this window can change the disk.
     dry: bool,
     access: bool,
@@ -106,8 +114,9 @@ pub struct Ui {
     list: UniformListScrollHandle,
     query: String,
     arcs: Rc<Vec<map::Arc>>,
-    dark: bool,
     hover: Option<map::What>,
+    hover_seen: Option<map::What>,
+    hover_at: Instant,
     zoom: Option<(map::Zoom, Instant)>,
     map_bounds: Rc<Cell<Bounds<Pixels>>>,
     picked: BTreeMap<PathBuf, (Pick, u64)>,
@@ -120,6 +129,7 @@ pub struct Ui {
     dupes_stop: Arc<AtomicBool>,
     dupes_read: Arc<AtomicU64>,
     apps: Load<Vec<Installed>>,
+    icons: Vec<Option<Arc<Image>>>,
     app: Option<usize>,
     /// The app on show is running, so none of its files may be chosen.
     app_busy: bool,
@@ -156,8 +166,9 @@ pub fn open() {
                 ..Default::default()
             },
             |window, cx| {
+                cx.set_reduce_motion(reduced_motion());
                 let ui = cx.new(|cx| Ui::new(alpona_core::home(), cli::data_dir(), window, cx));
-                ui.update(cx, |ui, cx| ui.follow_appearance(window, cx));
+                ui.update(cx, |ui, cx| ui.follow_window(window, cx));
                 ui
             },
         )
@@ -188,6 +199,11 @@ impl Ui {
             focus,
             search_focus: cx.focus_handle(),
             page: Page::Map,
+            from: Page::Map,
+            entered: Instant::now(),
+            born: Instant::now(),
+            active: true,
+            room: Size::default(),
             scan: None,
             scanned: None,
             started: Instant::now(),
@@ -197,8 +213,9 @@ impl Ui {
             list: UniformListScrollHandle::new(),
             query: String::new(),
             arcs: Rc::default(),
-            dark: is_dark(window),
             hover: None,
+            hover_seen: None,
+            hover_at: Instant::now(),
             zoom: None,
             map_bounds: Rc::default(),
             picked: BTreeMap::new(),
@@ -211,6 +228,7 @@ impl Ui {
             dupes_stop: Arc::default(),
             dupes_read: Arc::default(),
             apps: Load::None,
+            icons: vec![],
             app: None,
             app_busy: false,
             parts: Load::None,
@@ -222,13 +240,7 @@ impl Ui {
         }
     }
 
-    fn follow_appearance(&self, window: &mut Window, cx: &mut Context<Self>) {
-        cx.observe_window_appearance(window, |ui, window, cx| {
-            ui.dark = is_dark(window);
-            ui.relayout();
-            cx.notify();
-        })
-        .detach();
+    fn follow_window(&self, window: &mut Window, cx: &mut Context<Self>) {
         // Full Disk Access is granted in System Settings, so look again on return.
         cx.observe_window_activation(window, |ui, _, cx| {
             ui.access = system::full_disk_access();
@@ -343,7 +355,7 @@ impl Ui {
         let Some(scan) = &self.scan else { return };
         let tree = scan.tree();
         let hidden = if self.at == 0 { self.hidden(&tree) } else { 0 };
-        let arcs = map::layout(&tree, self.at, hidden, self.dark);
+        let arcs = map::layout(&tree, self.at, hidden);
         self.rows = if self.query.is_empty() {
             map::sorted(&tree, self.at)
         } else {
@@ -741,8 +753,14 @@ impl Ui {
 
     // ------------------------------------------------------------ pages' data
 
+    fn enter(&mut self, page: Page) {
+        if page != self.page {
+            (self.from, self.page, self.entered) = (self.page, page, Instant::now());
+        }
+    }
+
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
-        self.page = page;
+        self.enter(page);
         match page {
             Page::Apps if matches!(self.apps, Load::None) => self.load_apps(cx),
             Page::Startup => self.load_startup(cx),
@@ -753,7 +771,7 @@ impl Ui {
     }
 
     fn smart_scan(&mut self, cx: &mut Context<Self>) {
-        self.page = Page::Smart;
+        self.enter(Page::Smart);
         self.junk = Load::Busy;
         let home = self.home.clone();
         self.later(
@@ -848,8 +866,20 @@ impl Ui {
         let home = self.home.clone();
         self.later(
             cx,
-            move || apps::installed(&home),
-            |ui, a, _| ui.apps = Load::Ready(a),
+            move || {
+                let all = apps::installed(&home);
+                let icons = all
+                    .iter()
+                    .map(|a| {
+                        Some(Arc::new(Image::from_bytes(
+                            ImageFormat::Png,
+                            apps::icon(&a.path)?,
+                        )))
+                    })
+                    .collect();
+                (all, icons)
+            },
+            |ui, (all, icons), _| (ui.apps, ui.icons) = (Load::Ready(all), icons),
         );
     }
 
@@ -1044,13 +1074,6 @@ impl Ui {
             window.preview_file(&p, &Look);
         }
     }
-}
-
-fn is_dark(window: &Window) -> bool {
-    matches!(
-        window.appearance(),
-        WindowAppearance::Dark | WindowAppearance::VibrantDark
-    )
 }
 
 pub fn rule_picks(f: &Found) -> Vec<(Pick, u64)> {

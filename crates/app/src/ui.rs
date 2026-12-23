@@ -230,6 +230,9 @@ impl Ui {
     pub fn new(home: PathBuf, data: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        // A pressed button often vanishes with what it did; without this no key would work after it.
+        cx.on_focus_lost(window, |ui, window, cx| window.focus(&ui.focus, cx))
+            .detach();
         Self {
             dry: !data.join("dry-run-off").exists(),
             access: system::full_disk_access(),

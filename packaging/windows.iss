@@ -15,6 +15,7 @@ DefaultDirName={autopf}\Alpona
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
 SetupIconFile=icon.ico
+UninstallDisplayName=Alpona
 UninstallDisplayIcon={app}\alpona.exe
 OutputDir=..\target\dist
 OutputBaseFilename=alpona-{#Version}-windows-{#Arch}-setup

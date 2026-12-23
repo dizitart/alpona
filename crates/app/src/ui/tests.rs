@@ -142,6 +142,12 @@ fn keyboard_flow_from_map_to_real_removal(cx: &mut TestAppContext) {
         assert!(ui.picked.is_empty() && ui.history.len() == 1);
     });
     assert_eq!(names(&ui, cx), ["a.mov"]);
+    // Keys still work when the button that had the focus is gone.
+    cx.update(|w, cx| {
+        let gone = cx.focus_handle();
+        w.focus(&gone, cx);
+    });
+    cx.run_until_parked();
     // Close, go up, and the choice survives a restart.
     cx.simulate_keystrokes("escape backspace");
     assert!(ui.read_with(cx, |ui, _| ui.review.is_none() && ui.at == 0));

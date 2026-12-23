@@ -1864,7 +1864,8 @@ impl Ui {
                                     .child(a.version.clone()),
                             ),
                     )
-                    .child(self.sized(a.size))
+                    // Windows does not know the size of every app.
+                    .children((a.size > 0).then(|| self.sized(a.size)))
             }));
         let right = col()
             .id("app-parts")

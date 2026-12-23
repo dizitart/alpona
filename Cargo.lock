@@ -168,7 +168,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "alpona"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "alpona-core",
  "gpui",
@@ -180,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "alpona-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "block2 0.6.2",
@@ -191,6 +191,7 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "sha2",
  "toml 1.2.3+spec-1.1.0",
  "windows-registry",
  "windows-sys 0.61.2",

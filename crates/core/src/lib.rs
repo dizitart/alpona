@@ -7,6 +7,7 @@ pub mod rules;
 pub mod scan;
 pub mod space;
 pub mod system;
+pub mod update;
 #[cfg(windows)]
 pub mod win;
 

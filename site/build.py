@@ -127,5 +127,6 @@ def check():
     print(f"{len(pages)} pages in {DIST}, every link inside the site works")
 
 
-build()
-check()
+if __name__ == "__main__":
+    build()
+    check()

@@ -32,7 +32,7 @@ Maintainer: Alpona developers <noreply@users.noreply.github.com>
 Section: utils
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: libc6 (>= $glibc), libgcc-s1, libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libwayland-client0, libvulkan1, mesa-vulkan-drivers | vulkan-icd
+Depends: curl, libc6 (>= $glibc), libgcc-s1, libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libwayland-client0, libvulkan1, mesa-vulkan-drivers | vulkan-icd
 Recommends: pkexec | policykit-1, xdg-desktop-portal
 Description: Disk map and cleaner
  Shows where disk space went and cleans it after a dry run.
@@ -47,7 +47,7 @@ Version: $version
 Release: 1
 Summary: Disk map and cleaner
 License: GPL-3.0-or-later
-Requires: fontconfig, libxkbcommon-x11, vulkan-loader, mesa-vulkan-drivers
+Requires: curl, fontconfig, libxkbcommon-x11, vulkan-loader, mesa-vulkan-drivers
 Recommends: polkit, xdg-desktop-portal
 %description
 Shows where disk space went and cleans it after a dry run.

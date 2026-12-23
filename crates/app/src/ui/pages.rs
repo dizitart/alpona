@@ -652,6 +652,7 @@ impl Ui {
                     })),
             )
             .child(div().flex_1())
+            .children(self.news_card(cx))
             .child(
                 row()
                     .id("dry")
@@ -2048,6 +2049,7 @@ impl Ui {
             .overflow_y_scroll()
             .child(self.header("Maintenance", "Tools that come with your system or with apps you installed. Run one when you have the problem it describes; none of them need running regularly."))
             .when(cfg!(target_os = "macos"), |d| d.child(self.space_card(cx)))
+            .child(self.version_card(cx))
             .child(col().gap_3().children(system::tasks().into_iter().enumerate().map(|(i, task)| {
                 let busy = self.task.as_ref().is_some_and(|x| x.0 == task.name && matches!(x.1, Load::Busy));
                 col()
@@ -2072,6 +2074,111 @@ impl Ui {
                     .children(self.said_by(task.name))
             })))
             .into_any_element()
+    }
+
+    /// The words and the button for where an update stands.
+    fn news(&self, id: &'static str, cx: &mut Cx) -> (String, Option<Stateful<Div>>) {
+        let act = |label: &str, cx: &mut Cx, f: fn(&mut Ui, &mut Cx)| {
+            let label = label.to_owned();
+            Some(self.button(id, label, Style2::Main, cx, move |ui, _, cx| f(ui, cx)))
+        };
+        let look: fn(&mut Ui, &mut Cx) = |ui, cx| ui.look_for_update(true, cx);
+        match &self.news {
+            _ if self.kind == update::Kind::Store => {
+                ("The Microsoft Store updates Alpona.".into(), None)
+            }
+            News::None => (String::new(), act("Look now", cx, look)),
+            News::Looking => ("Looking…".into(), None),
+            News::Newest => (
+                "This is the newest version.".into(),
+                act("Look again", cx, look),
+            ),
+            News::Found(u) => match &u.file {
+                Some(f) => (
+                    format!("Alpona {} is available, {}.", u.version, human(f.2)),
+                    act("Update", cx, |ui, cx| ui.update_now(cx)),
+                ),
+                None => (
+                    format!(
+                        "Alpona {} is available. This copy cannot replace itself.",
+                        u.version
+                    ),
+                    act("Get it", cx, |ui, cx| ui.update_now(cx)),
+                ),
+            },
+            News::Working(u) => (format!("Getting Alpona {}…", u.version), None),
+            News::Ready(v) => (
+                format!("Alpona {v} is ready."),
+                act("Restart", cx, |ui, cx| ui.restart(cx)),
+            ),
+            News::Failed(why) => (why.clone(), act("Try again", cx, look)),
+        }
+    }
+
+    fn version_card(&self, cx: &mut Cx) -> Div {
+        let t = self.t();
+        let (text, act) = self.news("version", cx);
+        let on = self.look;
+        self.card()
+            .p_4()
+            .gap_3()
+            .child(
+                row()
+                    .gap_4()
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(concat!("Alpona ", env!("CARGO_PKG_VERSION"))),
+                            )
+                            .when(!text.is_empty(), |d| {
+                                d.child(div().text_xs().text_color(t.soft).child(text))
+                            }),
+                    )
+                    .children(act),
+            )
+            .when(self.kind != update::Kind::Store, |d| {
+                let label = "Look for a new version when Alpona opens";
+                d.child(
+                    row()
+                        .gap_3()
+                        .child(
+                            self.check("look", label.into(), Some(on), cx, move |ui, _, cx| {
+                                ui.set_look(!on, cx)
+                            }),
+                        )
+                        .child(div().text_xs().text_color(t.soft).child(format!(
+                            "{label}. It asks GitHub, and installs nothing by itself."
+                        ))),
+                )
+            })
+    }
+
+    /// Above the dry-run switch once there is a new version.
+    fn news_card(&self, cx: &mut Cx) -> Option<Div> {
+        // On the Maintenance page the version card says the same.
+        let worth = matches!(
+            self.news,
+            News::Found(_) | News::Working(_) | News::Ready(_)
+        );
+        if !worth || self.page == Page::Care {
+            return None;
+        }
+        let (text, act) = self.news("news", cx);
+        Some(
+            self.card()
+                .p_3()
+                .mb_3()
+                .gap_2()
+                .items_start()
+                .text_sm()
+                .child(text)
+                .children(act),
+        )
     }
 
     /// What a maintenance job answered, under the job itself.

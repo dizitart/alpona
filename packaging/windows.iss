@@ -34,3 +34,11 @@ Name: "{autoprograms}\Alpona"; Filename: "{app}\alpona.exe"
 
 [Run]
 Filename: "{app}\alpona.exe"; Description: "Open Alpona"; Flags: nowait postinstall skipifsilent
+; An update started from Alpona opens it again.
+Filename: "{app}\alpona.exe"; Flags: nowait; Check: Updating
+
+[Code]
+function Updating: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;

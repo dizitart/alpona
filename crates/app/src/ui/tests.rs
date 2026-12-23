@@ -242,6 +242,39 @@ fn every_page_draws(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn an_update_waits_for_the_user(cx: &mut TestAppContext) {
+    let h = Home::new("news");
+    let (ui, cx) = window(&h, cx);
+    ui.update(cx, |ui, cx| {
+        assert!(
+            ui.look && ui.news == News::None,
+            "a window must not go online by itself"
+        );
+        ui.news = News::Found(Update {
+            version: "9.0.0".into(),
+            file: None,
+        });
+        ui.show(Page::Care, cx);
+        ui.set_look(false, cx);
+    });
+    cx.run_until_parked();
+    assert!(h.0.join("data/update-check-off").exists());
+    ui.update(cx, |ui, cx| {
+        ui.set_look(true, cx);
+        // A copy that cannot replace itself is never touched: the button opens the download page.
+        ui.update_now(cx);
+        assert!(matches!(ui.news, News::Found(_)));
+        // Nor is it closed in the middle of a task.
+        (ui.news, ui.task) = (News::Ready("9.0.0".into()), Some((PURGE, Load::Busy)));
+        ui.restart(cx);
+        assert!(ui.note.take().is_some());
+        ui.show(Page::Map, cx);
+    });
+    cx.run_until_parked();
+    assert!(!h.0.join("data/update-check-off").exists());
+}
+
+#[gpui::test]
 fn dry_run_frees_no_purgeable_space(cx: &mut TestAppContext) {
     let h = Home::new("purge");
     let (ui, cx) = window(&h, cx);

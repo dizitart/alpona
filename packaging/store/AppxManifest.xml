@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Microsoft Store package. windows.ps1 fills in VERSION and ARCH. Name and Publisher must be exactly what
+     Partner Center shows under Product identity. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap desktop6 rescap">
+  <Identity Name="Dizitart.Alpona" Publisher="CN=BA8C138F-C78B-4DD1-BF6F-EDC73A8DA8CB" Version="VERSION.0" ProcessorArchitecture="ARCH" />
+  <Properties>
+    <DisplayName>Alpona</DisplayName>
+    <PublisherDisplayName>Dizitart</PublisherDisplayName>
+    <Logo>tiles\StoreLogo.png</Logo>
+    <!-- Without these two, Windows would redirect what a packaged app writes in AppData and the registry:
+         files put back would land in a private copy, and startup switches would do nothing. -->
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+  <Applications>
+    <Application Id="Alpona" Executable="alpona.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Alpona" Description="Disk map and cleaner" BackgroundColor="transparent"
+                          Square150x150Logo="tiles\Square150x150Logo.png" Square44x44Logo="tiles\Square44x44Logo.png">
+        <uap:DefaultTile Square71x71Logo="tiles\Square71x71Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

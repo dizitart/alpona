@@ -10,6 +10,7 @@ use alpona_core::{
     scan::{Scan, Tree},
     space::{self, Space},
     system::{self, Volume},
+    update::{self, Update},
 };
 use gpui::{prelude::*, *};
 use std::{
@@ -102,6 +103,20 @@ const COMPUTER: &str = if MAC {
 
 /// Names an uninstall in `Ui::task`.
 const REMOVE: &str = "Uninstall";
+/// Where the search for a new version stands.
+#[derive(Clone, PartialEq)]
+enum News {
+    None,
+    Looking,
+    Newest,
+    Found(Update),
+    /// Downloading and putting it in place.
+    Working(Update),
+    /// In place; it runs after a restart.
+    Ready(String),
+    Failed(String),
+}
+
 /// Names the purge job in `Ui::task`.
 const PURGE: &str = "Purgeable space";
 
@@ -118,8 +133,15 @@ pub struct Ui {
     /// This window is in front. Nothing moves by itself otherwise.
     active: bool,
     room: Size<Pixels>,
-    /// While set, nothing in this window can change the disk.
+    /// While set, nothing in this window can change the user's files. Updating Alpona itself still works.
     dry: bool,
+    news: News,
+    /// How this copy was installed.
+    kind: update::Kind,
+    /// Windows: the checked installer, started when the user restarts.
+    setup: Option<PathBuf>,
+    /// Look for a new version whenever the app opens.
+    look: bool,
     access: bool,
     still: bool,
     volumes: Vec<Volume>,
@@ -186,7 +208,12 @@ pub fn open() {
                 let slow = window.gpu_specs().is_some_and(|g| g.is_software_emulated);
                 cx.set_reduce_motion(slow || reduced_motion());
                 let ui = cx.new(|cx| Ui::new(alpona_core::home(), cli::data_dir(), window, cx));
-                ui.update(cx, |ui, cx| ui.follow_window(window, cx));
+                ui.update(cx, |ui, cx| {
+                    ui.follow_window(window, cx);
+                    if ui.look {
+                        ui.look_for_update(false, cx);
+                    }
+                });
                 ui
             },
         )
@@ -235,6 +262,10 @@ impl Ui {
             .detach();
         Self {
             dry: !data.join("dry-run-off").exists(),
+            news: News::None,
+            kind: update::kind(),
+            setup: None,
+            look: !data.join("update-check-off").exists(),
             access: system::full_disk_access(),
             still: cx.reduce_motion() || reduced_motion(),
             volumes: system::volumes(),
@@ -774,12 +805,13 @@ impl Ui {
         cx.notify();
     }
 
-    fn set_dry(&mut self, on: bool, cx: &mut Context<Self>) {
-        let flag = self.data.join("dry-run-off");
+    /// Keeps a choice that is on unless its `<name>-off` marker exists.
+    fn remember(&mut self, name: &str, on: bool) {
+        let flag = self.data.join(format!("{name}-off"));
         let saved = if on {
             // Emptying the marker is not enough, and only `core::clean` removes files: rename it away.
             if flag.exists() {
-                std::fs::rename(&flag, self.data.join("dry-run-on"))
+                std::fs::rename(&flag, self.data.join(format!("{name}-on")))
             } else {
                 Ok(())
             }
@@ -789,6 +821,94 @@ impl Ui {
         if let Err(e) = saved {
             self.note = Some(format!("This choice lasts until you quit: {e}"));
         }
+    }
+
+    // ------------------------------------------------------------ updates
+
+    fn set_look(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.remember("update-check", on);
+        self.look = on;
+        cx.notify();
+    }
+
+    /// `asked`: someone pressed the button, so say what came of it even if that is nothing.
+    fn look_for_update(&mut self, asked: bool, cx: &mut Context<Self>) {
+        if self.kind == update::Kind::Store
+            || !matches!(self.news, News::None | News::Newest | News::Failed(_))
+        {
+            return;
+        }
+        if asked {
+            self.news = News::Looking;
+        }
+        let kind = self.kind.clone();
+        self.later(
+            cx,
+            move || update::check(&kind),
+            move |ui, got, _| {
+                ui.news = match got {
+                    Ok(Some(new)) => News::Found(new),
+                    Ok(None) if asked => News::Newest,
+                    Err(why) if asked => News::Failed(why),
+                    _ => return,
+                }
+            },
+        );
+        cx.notify();
+    }
+
+    fn update_now(&mut self, cx: &mut Context<Self>) {
+        let News::Found(new) = self.news.clone() else {
+            return;
+        };
+        if new.file.is_none() {
+            return cx.open_url(update::PAGE);
+        }
+        self.news = News::Working(new.clone());
+        let (kind, folder) = (self.kind.clone(), update::folder(&self.data));
+        let version = new.version.clone();
+        self.later(
+            cx,
+            move || {
+                let file = update::download(&new, &folder)?;
+                // The Windows installer replaces files in use only after a restart, so it waits for that.
+                if cfg!(windows) {
+                    return Ok(Some(file));
+                }
+                update::install(&kind, &file, &new.version).map(|()| None)
+            },
+            move |ui, done: Result<_, String>, _| {
+                ui.news = match done {
+                    Ok(file) => {
+                        ui.setup = file;
+                        News::Ready(version)
+                    }
+                    Err(why) => News::Failed(why),
+                }
+            },
+        );
+        cx.notify();
+    }
+
+    fn restart(&mut self, cx: &mut Context<Self>) {
+        if self.review.as_ref().is_some_and(|r| r.running)
+            || matches!(self.task, Some((_, Load::Busy)))
+        {
+            self.note = Some("Alpona is still working. Restart when it has finished.".into());
+            return cx.notify();
+        }
+        if let Some(file) = &self.setup
+            && let Err(why) = update::install(&self.kind, file, "")
+        {
+            self.news = News::Failed(why);
+            return cx.notify();
+        }
+        update::reopen_after_quit(&self.kind);
+        cx.quit();
+    }
+
+    fn set_dry(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.remember("dry-run", on);
         self.dry = on;
         if let Some(r) = self.review.as_mut().filter(|r| !r.running) {
             r.outcomes = None;

@@ -1,5 +1,5 @@
 //! Command line: the same engine without a window. A real cleanup needs a saved, reviewed plan.
-use alpona_core::{apps, clean::*, human, rules, scan::Scan, system};
+use alpona_core::{apps, clean::*, human, rules, scan::Scan, system, update};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::Ordering::Relaxed,
@@ -15,7 +15,8 @@ const HELP: &str = "Alpona: see where disk space went and clean it safely.
   alpona junk                         list what the cleanup rules find
   alpona clean <path>... [--permanent] [--save plan.json]
                                       dry run: show what would happen, change nothing
-  alpona clean --execute plan.json    carry out a saved plan";
+  alpona clean --execute plan.json    carry out a saved plan
+  alpona update [--install]           look for a new version, and install it";
 
 type R = Result<(), String>;
 
@@ -54,6 +55,8 @@ pub fn run(args: &[String]) -> Option<R> {
             alpona_core::win::answer(pipe, &admin(verb, file, hash))
         }
         ["leftovers"] => leftovers(),
+        ["update"] => update(false),
+        ["update", "--install"] => update(true),
         ["--version"] => {
             println!("alpona {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -64,6 +67,42 @@ pub fn run(args: &[String]) -> Option<R> {
         }
         _ => Err(HELP.into()),
     })
+}
+
+fn update(install: bool) -> R {
+    let kind = update::kind();
+    if kind == update::Kind::Store {
+        println!("The Microsoft Store updates this copy.");
+        return Ok(());
+    }
+    let Some(new) = update::check(&kind)? else {
+        println!(
+            "Alpona {} is the newest version.",
+            env!("CARGO_PKG_VERSION")
+        );
+        return Ok(());
+    };
+    println!("Alpona {} is available.", new.version);
+    if new.file.is_none() {
+        println!(
+            "This copy cannot replace itself. Get it at {}",
+            update::PAGE
+        );
+    } else if install {
+        let file = update::download(&new, &update::folder(&data_dir()))?;
+        update::install(&kind, &file, &new.version)?;
+        println!(
+            "{}",
+            if cfg!(windows) {
+                "The installer is running."
+            } else {
+                "Installed."
+            }
+        );
+    } else {
+        println!("To install it: alpona update --install");
+    }
+    Ok(())
 }
 
 fn scan(args: &[&str]) -> R {

@@ -75,8 +75,8 @@ PICTURES = {
     IMG / "banner.webp": (1600, 560, drawing(1290, 280, 1060) + name("left:90px;top:70px;font-size:52px")
                           + f'<h1 class="at" style="left:90px;top:170px;font-size:68px;width:640px">{SAY}</h1>'
                           f'<p class="at" style="left:90px;top:474px;font-size:30px">{WHERE}</p>', 1),
-    IMG / "feature.png": (1024, 500, drawing(850, 250, 700) + name("left:60px;top:58px;font-size:40px", False)
-                          + f'<h1 class="at" style="left:60px;top:160px;font-size:59px;width:540px">{SAY}</h1>', 1),
+    IMG / "feature.png": (1024, 500, drawing(870, 250, 700) + name("left:60px;top:58px;font-size:40px", False)
+                          + f'<h1 class="at" style="left:60px;top:165px;font-size:54px;width:440px">{SAY}</h1>', 1),
     IMG / "feature-map.webp": (*feature("Your whole disk in one picture", "Each ring goes one folder deeper. "
                                "A wide slice is a big folder.", "map.webp"), 1),
     IMG / "feature-review.webp": (*feature("Nothing goes before you have seen it", "Dry run is on from the start: "

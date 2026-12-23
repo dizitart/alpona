@@ -15,9 +15,9 @@ The ordered build plan. Design and reasons: ARCHITECTURE.md. `[H]` = only the ow
 | M5 | Full access: system folders through the helper | built with an administrator prompt instead of a helper; never run as root; no security review |
 | M6 | Large and old files, duplicates | built, tests pass |
 | M7 | Uninstaller, startup items, maintenance (macOS) | built, with leftovers by identity, by table of known files and by name; never tried on real apps, startup items or tasks on a Mac |
-| M8 | macOS 1.0 release | public repository, site, README, universal `.dmg` and draft-release workflow made; no signing, no cask, nothing published |
-| M9 | Windows | built; all tests pass on x64 and Arm; tried on a real Windows 11 Arm desktop: installer, scan of 490,000 files, Smart Scan, uninstall, leftovers to the Recycle Bin and back; UAC path untried, app icons not shown, no MFT, winget or signing |
-| M10 | Linux | built; all tests pass; tried on a real Ubuntu 26.04 Arm desktop (Wayland): scan, Apps, leftovers to Trash and back, password prompt up to cancelling; `.deb` and `.rpm` also install on Debian 13 and Fedora in containers; privileged removal and btrfs untried |
+| M8 | macOS 1.0 release | public repository, site, README, universal `.dmg`, updating from inside the app; 0.2.0 published unsigned; no signing, no cask |
+| M9 | Windows | built; all tests pass on x64 and Arm; tried on a real Windows 11 Arm desktop: installer, scan of 490,000 files, Smart Scan, uninstall, leftovers to the Recycle Bin and back; updating by click on x64 and Arm; Store package opens on x64, not submitted; UAC path untried, app icons not shown, no MFT, winget or signing |
+| M10 | Linux | built; all tests pass; tried on a real Ubuntu 26.04 Arm desktop (Wayland): scan, Apps, leftovers to Trash and back, password prompt up to cancelling; updating the `.deb`, `.rpm` and single program; `.deb` and `.rpm` also install on Debian 13 and Fedora in containers; privileged removal and btrfs untried |
 | M11 | Similar photos, tray monitor | planned |
 
 macOS ships first because it is the daily-use platform. CI builds and tests the core on all three systems from M0, so ports do not start from zero.

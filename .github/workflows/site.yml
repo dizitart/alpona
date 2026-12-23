@@ -3,9 +3,9 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'crates/app/Cargo.toml', 'Cargo.toml', '.github/workflows/site.yml']
+    paths: ['site/**', 'packaging/store/images/**', 'crates/app/Cargo.toml', 'Cargo.toml', '.github/workflows/site.yml']
   pull_request:
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths: ['site/**', 'packaging/store/images/**', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:

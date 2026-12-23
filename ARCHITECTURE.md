@@ -123,7 +123,7 @@ Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked f
 `site/build.py` puts the pages into one frame, fills in the version and the table counts, and fails on a dead link. Plain HTML and CSS, no scripts. `site.yml` uploads `site/dist` to the Cloudflare Pages project `alpona` from main.
 
 ## Releases
-A tag `v*` runs `release.yml`: it builds on five machines (macOS universal, Linux and Windows on x64 and Arm) and makes a **draft** release with checksums. A person publishes it. Then `homebrew.yml` puts the version and checksum into `Casks/alpona.rb` of `dizitart/homebrew-tap` (needs the secret `TAP_TOKEN`), and `microsoft-store.yml` bundles for the Store. Nothing is signed yet.
+A tag `v*` runs `release.yml`: it builds on five machines (macOS universal, Linux and Windows on x64 and Arm) and makes a **draft** release with checksums. A person publishes it. Then `microsoft-store.yml` bundles for the Store, and within an hour a workflow in `dizitart/homebrew-tap` puts the version and checksum into its cask. Nothing is signed yet.
 
 ## Updates
 `core::update` asks GitHub's `releases/latest` through the system's `curl`, so no HTTP or TLS library is built in. Nothing is downloaded before the user presses Update. The file must match the SHA-256 in GitHub's answer; without one it is not offered. That proves the file is the one GitHub holds, not who made it: signing (M8) would.

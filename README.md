@@ -6,7 +6,7 @@
 
 A disk map and cleaner for macOS, Linux and Windows. Native, small, free software.
 
-[Website](https://alpona.dizitart.com) &nbsp; [Manual](https://alpona.dizitart.com/manual/) &nbsp; [Download](https://github.com/dizitart/alpona/releases) &nbsp; [Discord](https://discord.dizitart.com) &nbsp; [Report a problem](https://github.com/dizitart/alpona/issues)
+[Website](https://alpona.dizitart.com) &nbsp; [Manual](https://alpona.dizitart.com/manual/) &nbsp; [Guides](https://alpona.dizitart.com/guides/) &nbsp; [Compare](https://alpona.dizitart.com/compare/) &nbsp; [Download](https://github.com/dizitart/alpona/releases) &nbsp; [Discord](https://discord.dizitart.com) &nbsp; [Report a problem](https://github.com/dizitart/alpona/issues)
 
 [![Build](https://github.com/dizitart/alpona/actions/workflows/build.yml/badge.svg)](https://github.com/dizitart/alpona/actions/workflows/build.yml) [![Licence: GPL v3 or later](https://img.shields.io/badge/licence-GPL--3.0--or--later-5a2fc4)](LICENSE) [![Discord](https://img.shields.io/discord/1565965879177519118?logo=discord&logoColor=white&label=Discord&color=5865F2)](https://discord.dizitart.com)
 </div>

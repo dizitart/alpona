@@ -1,0 +1,40 @@
+title: What is filling up my disk? Mac, Windows and Linux
+about: Find the biggest folders on a Mac, Windows or Linux computer with built-in tools, and learn which of them are safe to remove.
+
+<article class="page">
+<h1>What is filling up my disk?</h1>
+<p class="intro">Look at the big things first. A few large folders usually explain a full disk, and they are quicker to deal with than thousands of small files.</p>
+
+<h2>Look with what you have</h2>
+<h3>macOS</h3>
+<p>Open System Settings, General, Storage. The bar shows how much each kind of file takes, and the button beside a category lists its files. To see your own folders by size, run this in Terminal:</p>
+<pre><code>du -xhd 1 ~ 2>/dev/null | sort -h</code></pre>
+<p>The biggest folder is at the bottom. Repeat with that folder in place of <code>~</code> to go deeper.</p>
+<h3>Windows</h3>
+<p>Open Settings, System, Storage. <b>Cleanup recommendations</b> lists temporary files, large or unused files and unused apps, with the space each would free. File Explorer does not show the size of folders in its list, which is why a disk map helps here.</p>
+<h3>Linux</h3>
+<p>See which disk is full, then which folder:</p>
+<pre><code>df -h
+du -xhd 1 ~ 2>/dev/null | sort -h
+journalctl --disk-usage</code></pre>
+<p>The last line shows how much the system’s log takes.</p>
+
+<h2>Usual suspects</h2>
+<div class="scroll"><table>
+<thead><tr><th>What</th><th>Can it go?</th></tr></thead>
+<tbody>
+<tr><td>Downloads, old installers</td><td>Yes, once you have looked through them.</td></tr>
+<tr><td>Videos, photos, virtual machines</td><td>They are yours. Move them to another disk if you want to keep them.</td></tr>
+<tr><td>Browser and app caches</td><td>Yes. They come back as you use the app, so the gain does not last.</td></tr>
+<tr><td>Phone backups</td><td>Only if you have a newer one. They cannot be made again from an old state.</td></tr>
+<tr><td><code>Windows.old</code></td><td>Yes, through Cleanup recommendations. You then cannot go back to the previous version of Windows.</td></tr>
+<tr><td>System folders</td><td>No. Leave them to the system.</td></tr>
+</tbody></table></div>
+
+<h2>Then empty the Trash</h2>
+<p>Files in the Trash or the Recycle Bin still take up space. It is free only after you empty it. On a Mac, snapshots can hold on to deleted files for about a day longer; see <a href="/guides/mac-system-data/">System Data</a>.</p>
+
+<h2>With Alpona</h2>
+<p>The <a href="/manual/#map">disk map</a> draws the whole disk as rings, so the big folders are the wide slices, and it shows the space that no folder accounts for. <a href="/manual/#large">Large and old files</a> lists the biggest files by when you last used them. You review every path before anything moves, and Dry run is on from the start.</p>
+<p><a class="button" href="/download/">Download Alpona</a></p>
+</article>

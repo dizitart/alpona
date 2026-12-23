@@ -3,15 +3,15 @@
 @font-face { font-family: Hind; src: url(/fonts/hind-siliguri-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: Hind; src: url(/fonts/hind-siliguri-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
 :root {
-  --floor: #24105c; --floor-deep: #180a42; --paste: #fdfbff; --mist: #f3f0fb; --line: #dcd5ee;
-  --ink: #1b1036; --soft: #574c74; --marigold: #ffb92e; --link: #5a2fc4;
+  --floor: #24105c; --floor-deep: #180a42; --marigold: #ffb92e;
+  --paste: light-dark(#fdfbff, #130a2e); --mist: light-dark(#f3f0fb, #1d1142); --line: light-dark(#dcd5ee, #3b2b6b);
+  --ink: light-dark(#1b1036, #f1ecff); --soft: light-dark(#574c74, #b9add9); --link: light-dark(#5a2fc4, #bda4ff);
   --side: clamp(1.25rem, 5vw, 5rem);
   color-scheme: light dark;
 }
-/* Follows the system, like the app. The purple floor is the same in both. */
-@media (prefers-color-scheme: dark) {
-  :root { --paste: #130a2e; --mist: #1d1142; --line: #3b2b6b; --ink: #f1ecff; --soft: #b9add9; --link: #bda4ff; }
-}
+/* Follows the system until theme.js sets one of these. The purple floor is the same in both. */
+[data-theme=light] { color-scheme: light; }
+[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paste); color: var(--ink); font: 400 1.125rem/1.6 Hind, system-ui, sans-serif; }
@@ -35,7 +35,11 @@ pre code { background: none; padding: 0; overflow-wrap: normal; }
 .top a { color: inherit; text-decoration: none; }
 .name { display: flex; align-items: center; gap: .6rem; font: 700 1.5rem/1 Baloo, sans-serif; }
 .name span { font-family: BalooName, sans-serif; font-weight: 400; opacity: .72; }
-.top nav { display: flex; flex-wrap: wrap; gap: .2rem 1.6rem; }
+.top nav { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1.6rem; }
+.theme { display: inline-flex; padding: .45rem; border: 1px solid #8d7bc4; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.theme[hidden], .theme .sun, [data-theme=dark] .theme .moon { display: none; }
+[data-theme=dark] .theme .sun { display: block; }
+.theme:hover { border-color: var(--marigold); color: var(--marigold); }
 .top nav a { padding: .3rem 0; border-bottom: 2px solid transparent; }
 .top nav a:hover, .top nav a[aria-current] { border-color: var(--marigold); }
 
@@ -91,6 +95,11 @@ figure { margin: 0; }
 .contents a { color: var(--soft); text-decoration: none; }
 .contents a:hover { color: var(--link); text-decoration: underline; }
 .with-contents h1 { margin-top: 0; }
+.page.wide > * { max-width: 72rem; }
+.guides div { padding: 1.1rem 0; border-top: 2px solid var(--line); }
+.guides dd { margin: .2rem 0 0; color: var(--soft); }
+.compare-table { min-width: 58rem; }
+.compare-table th:first-child { width: 13rem; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 1.05rem; }
 th, td { text-align: left; vertical-align: top; padding: .6rem 1rem .6rem 0; border-bottom: 1px solid var(--line); }

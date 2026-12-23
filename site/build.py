@@ -3,10 +3,10 @@
 
     python3 site/build.py            then, to look at it:   python3 -m http.server -d site/dist
 
-A page is site/pages/<name>.html and starts with `title:` and `about:` lines. {version} and the numbers of
+A page is site/pages/<name>.html, or site/pages/guides/<name>.html for a guide, and starts with `title:` and `about:` lines. {version} and the numbers of
 known apps come from the repository. Standard library only.
 """
-import html, json, math, re, shutil, subprocess, sys
+import hashlib, html, json, math, re, shutil, subprocess, sys
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
@@ -88,7 +88,7 @@ def plain(text):
     return " ".join(html.unescape(re.sub(r"<[^>]+>", "", text)).split())
 
 
-def data(name, url, meta, body, version):
+def data(name, url, meta, body, version, day):
     """What search engines read: the makers, the app, where the page belongs, and the questions on it."""
     maker = {"@id": "https://dizitart.com/#organization"}
     graph = [{"@type": "WebSite", "@id": f"{URL}/#website", "url": f"{URL}/", "name": "Alpona", "inLanguage": "en",
@@ -107,8 +107,13 @@ def data(name, url, meta, body, version):
         graph += [{"@type": "WebPage", "url": url, "name": meta["title"], "description": meta["about"],
                    "isPartOf": {"@id": f"{URL}/#website"}, "about": {"@id": f"{URL}/#app"}},
                   {"@type": "BreadcrumbList", "itemListElement": [
-                      {"@type": "ListItem", "position": 1, "name": "Alpona", "item": f"{URL}/"},
-                      {"@type": "ListItem", "position": 2, "name": meta["title"], "item": url}]}]
+                      {"@type": "ListItem", "position": i, "name": n, "item": u} for i, (n, u) in enumerate(
+                          [("Alpona", f"{URL}/")] + [("Guides", f"{URL}/guides/")] * name.startswith("guides/")
+                          + [(meta["title"], url)], 1)]}]
+        if name.startswith("guides/"):
+            graph.append({"@type": "TechArticle", "headline": meta["title"], "description": meta["about"], "url": url,
+                          "inLanguage": "en", "image": f"{URL}/img/social.png", "author": maker, "publisher": maker,
+                          **({"dateModified": day} if day else {})})
     questions = re.findall(r"<h3>([^<]*\?)</h3>\n<p>(.*?)</p>", body)
     if questions:
         graph.append({"@type": "FAQPage", "mainEntity": [
@@ -118,9 +123,9 @@ def data(name, url, meta, body, version):
 
 
 def changed(page):
-    """The day the page last changed, for the sitemap; needs the history, so not a shallow clone."""
+    """The day the page last changed; needs the history, so not a shallow clone."""
     day = subprocess.run(["git", "log", "-1", "--format=%cs", "--", page], cwd=REPO, capture_output=True, text=True)
-    return f"<lastmod>{day.stdout.strip()}</lastmod>" if day.stdout.strip() else ""
+    return day.stdout.strip()
 
 
 def build():
@@ -128,24 +133,27 @@ def build():
     shutil.copytree(SITE / "static", DIST)
     shutil.copytree(REPO / "packaging/store/images", DIST / "pictures")
     frame, known, urls = (SITE / "frame.html").read_text(), facts(), []
-    for page in sorted((SITE / "pages").glob("*.html")):
+    # Browsers keep these files for a year, so their address changes with their content.
+    known |= {k: hashlib.sha256((SITE / "static" / f).read_bytes()).hexdigest()[:8]
+              for k, f in (("version_css", "site.css"), ("version_js", "theme.js"))}
+    for page in sorted((SITE / "pages").rglob("*.html")):
         head, body = page.read_text().split("\n\n", 1)
         meta = dict(line.split(": ", 1) for line in head.splitlines())
-        name = page.stem
+        name, day = page.relative_to(SITE / "pages").with_suffix("").as_posix(), changed(page)
         path = {"index": "/", "404": "/404.html"}.get(name, f"/{name}/")
-        fill = {**known, "contents": contents(body), "path": path, "url": URL + path, "name": name,
+        fill = {**known, "contents": contents(body), "path": path, "url": URL + path, "name": page.stem,
                 **{k: html.escape(v) for k, v in meta.items()}}
         put = lambda text: re.sub(r"\{(\w+)\}", lambda m: fill.get(m[1], m[0]), text)
         fill["index"] = ('<meta name="robots" content="noindex">' if name == "404" else
                          f'<link rel="canonical" href="{URL + path}">')
         body = put(body)
-        fill["data"] = data(name, URL + path, {k: put(v) for k, v in meta.items()}, body, known["version"])
+        fill["data"] = data(name, URL + path, {k: put(v) for k, v in meta.items()}, body, known["version"], day)
         out = DIST / ("404.html" if name == "404" else "index.html" if name == "index" else f"{name}/index.html")
-        out.parent.mkdir(exist_ok=True)
+        out.parent.mkdir(parents=True, exist_ok=True)
         text = put(frame.replace("{body}", body))
         out.write_text(text.replace(f'<a href="{path}"', f'<a aria-current="page" href="{path}"'))
         if name != "404":
-            urls.append(f"<url><loc>{URL}{path}</loc>{changed(page)}</url>")
+            urls.append(f"<url><loc>{URL}{path}</loc>{f'<lastmod>{day}</lastmod>' if day else ''}</url>")
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/'
                                       f'schemas/sitemap/0.9">{"".join(urls)}</urlset>\n')
 
@@ -159,6 +167,7 @@ def check():
             if re.match(r"https://|mailto:|data:", url):
                 continue
             path, _, part = url.partition("#")
+            path = path.partition("?")[0]
             to = DIST / path.lstrip("/") if path else page
             to = to / "index.html" if to.is_dir() else to
             if not to.is_file():

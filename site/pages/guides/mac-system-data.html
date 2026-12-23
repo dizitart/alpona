@@ -1,0 +1,34 @@
+title: What System Data on a Mac is, and how to shrink it
+about: System Data on a Mac holds snapshots, caches, logs and backups. See what is really in it, what macOS frees by itself and what you can remove.
+
+<article class="page">
+<h1>What System Data on a Mac is, and how to shrink it</h1>
+<p class="intro">System Data is not one thing. It is everything that macOS does not count under another heading in Storage, whether it comes from Apple or from your apps.</p>
+<p>That is <a href="https://support.apple.com/en-us/102624">Apple’s own description</a>. So there is no single button that clears it. Find out which part is big, then deal with that part.</p>
+
+<h2>Snapshots: usually wait</h2>
+<p>If you use Time Machine, your Mac keeps a snapshot of the disk about every hour for 24 hours. Files you delete stay in those snapshots, so the space may come back only a day later. macOS removes snapshots by itself as they age or when space is needed, and <a href="https://support.apple.com/en-us/102154">counts their space as available</a>.</p>
+<p>To see them:</p>
+<pre><code>tmutil listlocalsnapshots /</code></pre>
+<p>If you cannot wait, open System Settings, General, Time Machine, Options, and set the backup frequency to Manually. After a few minutes the local snapshots are gone. Then turn automatic backups on again.</p>
+
+<h2>Your Library folder: look here first</h2>
+<p>Most of what you can change yourself is in the hidden Library folder in your home folder:</p>
+<pre><code>du -xhd 1 ~/Library 2>/dev/null | sort -h</code></pre>
+<div class="scroll"><table>
+<thead><tr><th>Folder in Library</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><code>Caches</code></td><td>Apps make these again. Quit the app before you remove its cache.</td></tr>
+<tr><td><code>Logs</code></td><td>Records for finding faults. Rarely big, fine to remove.</td></tr>
+<tr><td><code>Application Support</code></td><td>The apps’ real data, often with things you want to keep. Remove a folder only if its app is gone.</td></tr>
+<tr><td><code>Application Support/MobileSync</code></td><td>Backups of an iPhone or iPad. Delete them in the Finder: select the device, then Manage Backups.</td></tr>
+<tr><td><code>Containers</code></td><td>Data of apps that run in their own box, such as those from the App Store. Treat it like Application Support.</td></tr>
+</tbody></table></div>
+
+<h2>What to leave alone</h2>
+<p>Do not delete anything in <code>/System</code>, <code>/private/var</code> or <code>/Library</code> because a list on the internet says so. Restarting the Mac clears some temporary files safely. <a href="https://support.apple.com/en-us/102624">Starting once in safe mode</a> clears certain system caches.</p>
+
+<h2>With Alpona</h2>
+<p>Alpona shows how much space is <a href="/manual/#purgeable">purgeable</a> and can ask macOS to free it now. Its <a href="/manual/#hidden-space">Hidden space</a> entry shows what no folder accounts for. <a href="/manual/#smart-scan">Smart Scan</a> finds caches, logs and device backups, and marks each as Safe, Review or Careful.</p>
+<p><a class="button" href="/download/">Download Alpona</a></p>
+</article>

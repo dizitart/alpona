@@ -1,0 +1,35 @@
+title: Remove what an uninstalled app leaves behind
+about: Uninstalled apps leave settings, caches and helpers. Where to find them on macOS, Windows and Linux, and how to tell what is safe to remove.
+
+<article class="page">
+<h1>Remove what an app leaves behind</h1>
+<p class="intro">Uninstalling an app often leaves its settings, caches and helpers on the disk. That can be handy if you install it again. If not, here is where to look.</p>
+
+<h2>First, uninstall it properly</h2>
+<ul>
+<li><b>macOS:</b> if the app came with its own uninstaller, <a href="https://support.apple.com/en-us/102610">Apple advises using it</a>, because it also knows about login items and extensions. Otherwise drag the app to the Trash.</li>
+<li><b>Windows:</b> Settings, Apps, Installed apps, then Uninstall. Deleting the program’s folder by hand leaves its entries in the system.</li>
+<li><b>Linux:</b> use the package manager that installed it. On Debian and Ubuntu, <code>apt purge</code> also removes the settings it keeps for the whole system, but not those in your home folder. For a Flatpak, <code>flatpak uninstall --delete-data</code> followed by its ID takes its data too.</li>
+</ul>
+
+<h2>Then look in these places</h2>
+<div class="scroll"><table>
+<thead><tr><th>System</th><th>Folders</th></tr></thead>
+<tbody>
+<tr><td>macOS</td><td>In <code>~/Library</code>: <code>Application Support</code>, <code>Caches</code>, <code>Preferences</code>, <code>Containers</code>, <code>Group Containers</code>, <code>Logs</code>, <code>Saved Application State</code>, <code>LaunchAgents</code></td></tr>
+<tr><td>Windows</td><td><code>%APPDATA%</code>, <code>%LOCALAPPDATA%</code>, <code>%PROGRAMDATA%</code></td></tr>
+<tr><td>Linux</td><td><code>~/.config</code>, <code>~/.local/share</code>, <code>~/.local/state</code>, <code>~/.cache</code>, <code>~/.var/app</code>, and hidden folders right in your home folder</td></tr>
+</tbody></table></div>
+
+<h2>Is this folder safe to remove?</h2>
+<ul>
+<li><b>An exact ID is good evidence.</b> On a Mac, <code>com.example.app</code> belongs to that one app.</li>
+<li><b>A name alone is not.</b> A folder called after a company may serve several of its apps, and one of them may still be installed.</li>
+<li><b>Look inside first.</b> Mail, notes, game saves and password stores live in the same places as junk.</li>
+<li><b>Use the Trash.</b> Wait a week before you empty it. If something breaks, put the folder back.</li>
+</ul>
+
+<h2>With Alpona</h2>
+<p>The <a href="/manual/#apps">Apps</a> page uninstalls an app the way your system does it, then lists what is still there. It compares your disk with a table of over {apps} apps, says <a href="/manual/#leftovers">how it knows</a> each file belongs to the app, and leaves out files that another installed app uses. It also finds <a href="/manual/#gone">leftovers of apps that are long gone</a>, and ticks none of those for you.</p>
+<p><a class="button" href="/download/">Download Alpona</a></p>
+</article>

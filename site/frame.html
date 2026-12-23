@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{about}">
-<link rel="canonical" href="{url}">
+{index}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Alpona">
+<meta property="og:locale" content="en">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{about}">
 <meta property="og:url" content="{url}">
@@ -16,8 +19,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#24105c">
 <link rel="icon" href="/img/alpona.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/pictures/icon-300.png">
 <link rel="preload" href="/fonts/baloo-da-2.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">{data}</script>
 </head>
 <body class="{name}">
 <a class="skip" href="#main">Skip to the text</a>
@@ -27,6 +32,7 @@
     <a href="/manual/">Manual</a>
     <a href="/download/">Download</a>
     <a href="https://github.com/dizitart/alpona">Source</a>
+    <a href="https://discord.dizitart.com">Discord</a>
   </nav>
 </header>
 <main id="main">
@@ -34,7 +40,7 @@
 </main>
 <footer>
   <p>Alpona {version} is free software under the <a href="https://github.com/dizitart/alpona/blob/main/LICENSE">GPL, version 3 or later</a>. It comes without any warranty.</p>
-  <p><a href="/privacy/">Privacy</a> <a href="/pictures/">Pictures and logo</a> <a href="https://github.com/dizitart/alpona/issues">Report a problem</a> <a href="https://dizitart.com">Made by Dizitart</a></p>
+  <p><a href="https://github.com/dizitart/alpona/releases">What’s new</a> <a href="/privacy/">Privacy</a> <a href="/pictures/">Pictures and logo</a> <a href="https://github.com/dizitart/alpona/issues">Report a problem</a> <a href="https://discord.dizitart.com">Discord</a> <a href="https://kruftle.dizitart.com">Kruftle, for developers</a> <a href="https://dizitart.com">Made by Dizitart</a></p>
 </footer>
 </body>
 </html>

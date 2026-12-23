@@ -8,6 +8,7 @@ Version 0.2.0 is published at `github.com/dizitart/alpona`; it is the first publ
 - **Release:** raise the version in `Cargo.toml`, push a tag `v*`, read the draft on GitHub, publish it. Installed copies then offer it.
 - **Updates:** `core::update`, described in ARCHITECTURE.md. A test build takes `ALPONA_TEST_FEED`; never publish one.
 - **Microsoft Store:** `packaging/store/GUIDE.md`. `microsoft-store.yml` runs after each published release and only bundles until its secrets exist.
+- **Homebrew:** `brew install --cask dizitart/tap/alpona`, from `Casks/alpona.rb` in `dizitart/homebrew-tap` (checkout: `/Volumes/External/codebase/homebrew-tap`). `homebrew.yml` updates it after each published release once the secret `TAP_TOKEN` exists; until then edit version and sha256 by hand.
 - **Pictures:** `packaging/store/art.py`. The Store screenshots show Alpona on a GitHub Windows machine with made-up files.
 - **Site:** `python3 site/build.py`, output `site/dist`, uploaded by `site.yml` to `https://alpona.dizitart.com` (Cloudflare Pages project `alpona`). dizitart.com lists Alpona and links there. `TESTED` in build.py is the list on the download page; keep it true.
 - **Install on the Mac:** `packaging/mac.sh`, quit Alpona, then copy `target/Alpona.app` over `/Applications/Alpona.app`.
@@ -20,6 +21,7 @@ Version 0.2.0 is published at `github.com/dizitart/alpona`; it is the first publ
 
 ## Open questions for the human
 - Microsoft Store: reserve the name and make the first submission (guide), then add the four secrets and `STORE_PRODUCT_ID`.
+- Homebrew: add the secret `TAP_TOKEN` (contents: write on `dizitart/homebrew-tap`; Kruftle has one of its own) to this repository.
 - Signing certificates for macOS and Windows; without them both systems warn, and macOS may ask for Full Disk Access again after an update.
 - Trademark search for "Alpona" (not done).
 
@@ -35,3 +37,4 @@ Version 0.2.0 is published at `github.com/dizitart/alpona`; it is the first publ
 - 2026-12-23: Known-files tables, Arm Linux and Windows tested in virtual machines, public repository, site and manual, release workflows.
 - 2026-12-23: Updating from inside the app, Microsoft Store package, guide and workflow, artwork, first public release 0.2.0.
 - 2026-12-23: `alpona.dizitart.com` is live; the dizitart.com listing is published.
+- 2026-12-23: Homebrew cask and its workflow; the site got dark mode, questions, data for search engines, Discord and Kruftle links.

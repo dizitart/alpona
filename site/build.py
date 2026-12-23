@@ -6,7 +6,7 @@
 A page is site/pages/<name>.html and starts with `title:` and `about:` lines. {version} and the numbers of
 known apps come from the repository. Standard library only.
 """
-import html, math, re, shutil, sys
+import html, json, math, re, shutil, subprocess, sys
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent
@@ -84,6 +84,45 @@ def contents(body):
     return "".join(f'<li class="l{n}"><a href="#{i}">{t}</a></li>' for n, i, t in items)
 
 
+def plain(text):
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", text)).split())
+
+
+def data(name, url, meta, body, version):
+    """What search engines read: the makers, the app, where the page belongs, and the questions on it."""
+    maker = {"@id": "https://dizitart.com/#organization"}
+    graph = [{"@type": "WebSite", "@id": f"{URL}/#website", "url": f"{URL}/", "name": "Alpona", "inLanguage": "en",
+              "publisher": maker}]
+    if name == "index":
+        graph += [{"@type": "Organization", **maker, "name": "Dizitart", "url": "https://dizitart.com/"}, {
+            "@type": "SoftwareApplication", "@id": f"{URL}/#app", "name": "Alpona", "url": f"{URL}/",
+            "description": meta["about"], "applicationCategory": "UtilitiesApplication",
+            "applicationSubCategory": "Disk map and cleaner", "operatingSystem": "macOS 13 or later, Windows, Linux",
+            "softwareVersion": version, "downloadUrl": f"{URL}/download/", "softwareHelp": f"{URL}/manual/",
+            "releaseNotes": "https://github.com/dizitart/alpona/releases", "screenshot": f"{URL}/img/map.webp",
+            "license": "https://www.gnu.org/licenses/gpl-3.0.html", "isAccessibleForFree": True,
+            "featureList": [plain(t) for t in re.findall(r"<dt>(.*?)</dt>", body)],
+            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": maker, "publisher": maker}]
+    else:
+        graph += [{"@type": "WebPage", "url": url, "name": meta["title"], "description": meta["about"],
+                   "isPartOf": {"@id": f"{URL}/#website"}, "about": {"@id": f"{URL}/#app"}},
+                  {"@type": "BreadcrumbList", "itemListElement": [
+                      {"@type": "ListItem", "position": 1, "name": "Alpona", "item": f"{URL}/"},
+                      {"@type": "ListItem", "position": 2, "name": meta["title"], "item": url}]}]
+    questions = re.findall(r"<h3>([^<]*\?)</h3>\n<p>(.*?)</p>", body)
+    if questions:
+        graph.append({"@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": plain(q), "acceptedAnswer": {"@type": "Answer", "text": plain(a)}}
+            for q, a in questions]})
+    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False).replace("</", "<\\/")
+
+
+def changed(page):
+    """The day the page last changed, for the sitemap; needs the history, so not a shallow clone."""
+    day = subprocess.run(["git", "log", "-1", "--format=%cs", "--", page], cwd=REPO, capture_output=True, text=True)
+    return f"<lastmod>{day.stdout.strip()}</lastmod>" if day.stdout.strip() else ""
+
+
 def build():
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.copytree(SITE / "static", DIST)
@@ -97,12 +136,16 @@ def build():
         fill = {**known, "contents": contents(body), "path": path, "url": URL + path, "name": name,
                 **{k: html.escape(v) for k, v in meta.items()}}
         put = lambda text: re.sub(r"\{(\w+)\}", lambda m: fill.get(m[1], m[0]), text)
+        fill["index"] = ('<meta name="robots" content="noindex">' if name == "404" else
+                         f'<link rel="canonical" href="{URL + path}">')
+        body = put(body)
+        fill["data"] = data(name, URL + path, {k: put(v) for k, v in meta.items()}, body, known["version"])
         out = DIST / ("404.html" if name == "404" else "index.html" if name == "index" else f"{name}/index.html")
         out.parent.mkdir(exist_ok=True)
-        text = put(frame.replace("{body}", put(body)))
+        text = put(frame.replace("{body}", body))
         out.write_text(text.replace(f'<a href="{path}"', f'<a aria-current="page" href="{path}"'))
         if name != "404":
-            urls.append(f"<url><loc>{URL}{path}</loc></url>")
+            urls.append(f"<url><loc>{URL}{path}</loc>{changed(page)}</url>")
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/'
                                       f'schemas/sitemap/0.9">{"".join(urls)}</urlset>\n')
 

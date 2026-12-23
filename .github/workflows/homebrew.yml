@@ -1,0 +1,40 @@
+name: Homebrew
+
+# Puts every published release into Casks/alpona.rb of dizitart/homebrew-tap. Needs the secret TAP_TOKEN
+# (contents: write on that repository). Without it nothing is changed.
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag: { description: 'Published release, such as v0.2.0', required: true }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew
+
+jobs:
+  cask:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Update the cask
+        run: |
+          version=${TAG#v}
+          sha=$(gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p checksums.txt -O - |
+            awk -v f="alpona-$version-macos.zip" '$2 == f { print $1 }')
+          [ -n "$sha" ] || { echo "::error::no checksum for the macOS zip in $TAG"; exit 1; }
+          git clone -q https://github.com/dizitart/homebrew-tap.git tap
+          cd tap
+          sed -i -E "s/^  version \".*\"/  version \"$version\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/alpona.rb
+          git diff --quiet && { echo "The cask is already at $version."; exit 0; }
+          git diff
+          [ -n "$TAP_TOKEN" ] || { echo "::warning::The cask was not updated: the secret TAP_TOKEN is missing."; exit 0; }
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qam "alpona $version"
+          git push -q "https://x-access-token:$TAP_TOKEN@github.com/dizitart/homebrew-tap.git" HEAD:main

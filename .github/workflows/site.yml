@@ -22,6 +22,7 @@ jobs:
       READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 } # the sitemap says when each page last changed
       # Fills the page frame and checks every link; stops on a broken one.
       - name: Build
         run: python3 site/build.py

@@ -6,9 +6,9 @@
 
 A disk map and cleaner for macOS, Linux and Windows. Native, small, free software.
 
-[Website](https://alpona.dizitart.com) &nbsp; [Manual](https://alpona.dizitart.com/manual/) &nbsp; [Download](https://github.com/dizitart/alpona/releases) &nbsp; [Report a problem](https://github.com/dizitart/alpona/issues)
+[Website](https://alpona.dizitart.com) &nbsp; [Manual](https://alpona.dizitart.com/manual/) &nbsp; [Download](https://github.com/dizitart/alpona/releases) &nbsp; [Discord](https://discord.dizitart.com) &nbsp; [Report a problem](https://github.com/dizitart/alpona/issues)
 
-[![Build](https://github.com/dizitart/alpona/actions/workflows/build.yml/badge.svg)](https://github.com/dizitart/alpona/actions/workflows/build.yml) [![Licence: GPL v3 or later](https://img.shields.io/badge/licence-GPL--3.0--or--later-5a2fc4)](LICENSE)
+[![Build](https://github.com/dizitart/alpona/actions/workflows/build.yml/badge.svg)](https://github.com/dizitart/alpona/actions/workflows/build.yml) [![Licence: GPL v3 or later](https://img.shields.io/badge/licence-GPL--3.0--or--later-5a2fc4)](LICENSE) [![Discord](https://img.shields.io/discord/1565965879177519118?logo=discord&logoColor=white&label=Discord&color=5865F2)](https://discord.dizitart.com)
 </div>
 
 ![The disk map: coloured rings of folders beside a list with sizes](site/static/img/map.webp)
@@ -51,7 +51,7 @@ Take the file for your system from [Releases](https://github.com/dizitart/alpona
 
 | System | File |
 |---|---|
-| macOS 13 or later | `.dmg` (one file for both kinds of Mac) |
+| macOS 13 or later | `brew install --cask dizitart/tap/alpona`, or the `.dmg` (one file for both kinds of Mac) |
 | Windows | `-setup.exe`, or `.zip` without installation |
 | Ubuntu, Debian | `sudo apt install ./alpona_….deb` |
 | Fedora | `sudo dnf install ./alpona-….rpm` |
@@ -61,7 +61,7 @@ The files are not signed with an Apple or Microsoft certificate yet, so both sys
 
 ## Updates
 
-When there is a newer version, Alpona says so and installs it if you press **Update**. The file is checked against the checksum GitHub lists before it is used. `alpona update` does the same in a terminal. The switch is under Maintenance.
+When there is a newer version, Alpona says so and installs it if you press **Update**. The file is checked against the checksum GitHub lists before it is used. `alpona update` does the same in a terminal, and `brew upgrade` works for a copy from Homebrew. The switch is under Maintenance.
 
 ## In a terminal
 
@@ -111,7 +111,11 @@ While working on it: `cargo run -p alpona`, `cargo test --workspace`. The websit
 
 ## Take part
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the code and the rules for changes that touch deletion. Report security problems [privately](SECURITY.md). To talk first, join the [Dizitart Discord](https://discord.dizitart.com).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the code and the rules for changes that touch deletion. Report security problems [privately](SECURITY.md). To ask or talk first, join the [Dizitart Discord](https://discord.dizitart.com).
+
+## Also by Dizitart
+
+[Kruftle](https://github.com/dizitart/kruftle) is for developers: it finds your projects and frees their build files with each toolchain's own clean command.
 
 ## Name and licence
 

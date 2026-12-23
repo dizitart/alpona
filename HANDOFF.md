@@ -1,7 +1,7 @@
 # HANDOFF: Alpona
 
 ## State
-Version 0.1.0 is public at `github.com/dizitart/alpona`. No release is published. All eight pages exist on macOS, Linux and Windows. Milestone status, with gaps, is in PLAN.md.
+Version 0.1.0 is public at `github.com/dizitart/alpona`. The tag `v0.1.0` makes a draft release; nothing is published. All eight pages exist on macOS, Linux and Windows. Milestone status, with gaps, is in PLAN.md.
 
 - **Build and test:** `cargo test --workspace`. Page pictures: `ALPONA_SHOTS=dir ALPONA_ROOT=folder cargo run --release -F shots`.
 - **Packages** land in `target/dist`: `packaging/mac.sh universal` (dmg, zip), `packaging/linux.sh` (deb, rpm, tar.gz), `packaging/windows.ps1` (zip, setup.exe with Inno Setup).
@@ -18,12 +18,12 @@ Version 0.1.0 is public at `github.com/dizitart/alpona`. No release is published
 
 ## Open questions for the human
 - Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` on GitHub, run the Site workflow, then add the domain `alpona.dizitart.com` to the Pages project `alpona`.
-- Push `dizitart_com` once that site answers (its listing links there).
+- Push `dizitart_com` once that site answers: the listing is committed there, not pushed, and links to the site.
 - Signing certificates for macOS and Windows; without them both systems warn.
 - Trademark search for "Alpona" (not done).
 
 ## Next action
-Once the site is up: tag `v0.1.0`, read the draft release, publish it, and change Alpona to "Available" in `dizitart_com/lib/site-data.ts`.
+Once the site is up: read the draft release 0.1.0 on GitHub, publish it, and change Alpona to "Available" in `dizitart_com/lib/site-data.ts`.
 
 ## Log
 - 2026-12-22: Name chosen, GPUI checked with a spike, plan and architecture written.

@@ -25,6 +25,32 @@ TESTED = [
 ]
 
 
+# The front page in plain text, for AI assistants: https://llmstxt.org
+LLMS = """# Alpona
+
+> Alpona is a free disk map and cleaner for macOS 13 or later, Windows and Linux, on Intel or AMD and Arm processors. It draws a disk as rings, lists every file a cleanup would remove, and changes nothing until the user confirms. Written in Rust, GPL-3.0-or-later, made by Dizitart. Version {version}, an early release.
+
+- Dry run is on when the app is first opened. While it is on, nothing can be removed.
+- Removed items go to the Trash or Recycle Bin unless the user chooses otherwise for that cleanup.
+- System folders, whole home folders, keys and password stores are always refused.
+- It finds caches, logs, large and old files, exact duplicates, and what over {apps} known apps leave behind.
+- No account, no statistics. It goes online only to look for a new version on GitHub, which can be switched off.
+- The files are not signed with an Apple or Microsoft certificate yet, so both systems warn the first time.
+- Install on a Mac with Homebrew: `brew install --cask dizitart/tap/alpona`
+
+## Pages
+
+{pages}
+
+## Elsewhere
+
+- [Source code](https://github.com/dizitart/alpona): the repository, with the README and the design
+- [Releases](https://github.com/dizitart/alpona/releases): downloads and what is new
+- [Discord](https://discord.dizitart.com): questions and help
+- [Kruftle](https://kruftle.dizitart.com): Dizitart's cleaner for developers' build files
+"""
+
+
 def petal(r1, r2, width, angle):
     """One leaf from radius r1 to r2."""
     mid = (r1 + r2) / 2
@@ -132,7 +158,7 @@ def build():
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.copytree(SITE / "static", DIST)
     shutil.copytree(REPO / "packaging/store/images", DIST / "pictures")
-    frame, known, urls = (SITE / "frame.html").read_text(), facts(), []
+    frame, known, urls, links = (SITE / "frame.html").read_text(), facts(), [], []
     # Browsers keep these files for a year, so their address changes with their content.
     known |= {k: hashlib.sha256((SITE / "static" / f).read_bytes()).hexdigest()[:8]
               for k, f in (("version_css", "site.css"), ("version_js", "theme.js"))}
@@ -153,9 +179,15 @@ def build():
         text = put(frame.replace("{body}", body))
         out.write_text(text.replace(f'<a href="{path}"', f'<a aria-current="page" href="{path}"'))
         if name != "404":
+            links.append((URL + path, put(meta["title"]), put(meta["about"])))
             urls.append(f"<url><loc>{URL}{path}</loc>{f'<lastmod>{day}</lastmod>' if day else ''}</url>")
     (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/'
                                       f'schemas/sitemap/0.9">{"".join(urls)}</urlset>\n')
+
+
+    (DIST / "llms.txt").write_text(LLMS.format(
+        version=known["version"], apps=known["apps"],
+        pages="\n".join(f"- [{title}]({url}): {about}" for url, title, about in links)))
 
 
 def check():

@@ -19,6 +19,8 @@ TESTED = [
     ("macOS on Apple silicon", "All automatic tests, whole-disk scans, dry runs on a real Mac."),
     ("macOS on Intel", "Built, not run on a real Intel Mac."),
     ("Ubuntu 26.04 on Arm", "All automatic tests. In use on the desktop: whole-disk scan, removing leftovers, putting them back."),
+    ("Windows 11 on Arm", "All automatic tests; used on the desktop: installer, whole-disk scan, Smart Scan, uninstalling an app, removing its leftovers, putting one back."),
+    ("Windows on Intel or AMD", "All automatic tests. Not used on a desktop."),
     ("Debian 13 and Fedora", "The packages install and the window opens."),
 ]
 

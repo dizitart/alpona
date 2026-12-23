@@ -10,7 +10,7 @@ Version 0.1.0 is public at `github.com/dizitart/alpona`. No release is published
 - **Site:** `python3 site/build.py`, output `site/dist`, project `alpona` on Cloudflare Pages. `TESTED` in build.py is the list on the download page; keep it true.
 - **Install on the Mac:** `packaging/mac.sh`, quit Alpona, then copy `target/Alpona.app` over `/Applications/Alpona.app`.
 
-WINSTATE
+**Tested in virtual machines on 2026-12-23:** Ubuntu 26.04 Arm and Windows 11 Arm, both from scan to putting a leftover back. Under heavy load the Windows machine refuses new SSH logins; keep one connection open (`ssh -M`) and reuse it. Windows apps show a letter instead of their icon.
 
 **Never run for real:** the administrator path on any system, startup on/off, most maintenance tasks, freeing purgeable space on a real disk, screen readers.
 

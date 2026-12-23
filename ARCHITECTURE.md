@@ -130,4 +130,4 @@ A tag `v*` runs `release.yml`: it builds on five machines (macOS universal, Linu
 - Recycle Bin through the shell, then the item is found again by its file number so it can be restored.
 - Administrator items: UAC starts `alpona __admin` once and the answer returns through a named pipe.
 - Built with the GNU target from a Mac or Linux, GPUI's shaders come from `vkd3d-compiler` (`GPUI_SHADERS_DIR`). CI uses Microsoft's tools.
-- Wine runs the tests but shows no GPUI window, not even an empty one, so the look on Windows is unseen.
+- Wine runs the tests but shows no GPUI window. Wine is also more lenient than Windows (it takes `/` in `mklink`), so trust only runs on real Windows.

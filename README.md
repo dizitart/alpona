@@ -84,7 +84,8 @@ Leftovers of apps that are already gone are always a guess, so none of them is t
 | macOS on Intel | Built, not run on a real Intel Mac |
 | Ubuntu 26.04 on Arm | All automatic tests; used on the desktop: whole-disk scan, removing leftovers, putting them back |
 | Debian 13, Fedora | Packages install and the window opens (in containers) |
-| Windows | Automatic tests; use on a real desktop is being checked |
+| Windows 11 on Arm | All automatic tests; used on the desktop: installer, whole-disk scan, Smart Scan, uninstalling an app, removing its leftovers, putting one back |
+| Windows on Intel or AMD | All automatic tests; not used on a desktop |
 
 Not yet tried on a real computer: removing items that need an administrator, switching startup items, most maintenance tasks, and screen readers. [PLAN.md](PLAN.md) has the details.
 

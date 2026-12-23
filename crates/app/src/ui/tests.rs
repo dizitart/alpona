@@ -15,13 +15,7 @@ const CACHE: (&str, &str) = if MAC {
 struct Home(PathBuf);
 impl Home {
     fn new(name: &str) -> Self {
-        let tmp = std::env::temp_dir();
-        // On Windows this would add a prefix that no home folder has.
-        let tmp = if WINDOWS {
-            tmp
-        } else {
-            tmp.canonicalize().unwrap()
-        };
+        let tmp = alpona_core::true_path(std::env::temp_dir());
         let p = tmp.join(format!("alpona-ui-{name}-{}", std::process::id()));
         for (f, mb) in [
             ("Movies/a.mov", 6),

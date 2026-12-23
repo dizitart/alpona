@@ -294,9 +294,9 @@ pub fn recycle(path: &Path, id: (u64, u64)) -> io::Result<Option<PathBuf>> {
         )));
     }
     let bin = path
-        .components()
-        .next()
-        .map(|c| Path::new(&c).join(r"\$Recycle.Bin"))
+        .ancestors()
+        .last()
+        .map(|root| root.join("$Recycle.Bin"))
         .ok_or_else(|| io::Error::other("The path cannot be used"))?;
     // It is in the bin by now. Not finding it only means Alpona cannot put it back itself.
     Ok(std::fs::read_dir(bin)

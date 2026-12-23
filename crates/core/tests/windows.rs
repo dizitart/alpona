@@ -20,7 +20,7 @@ impl Tmp {
     fn junction(&self, from: &str, to: &str) {
         let ok = Command::new("cmd")
             .args(["/C", "mklink", "/J"])
-            .args([self.0.join(from), self.0.join(to)])
+            .args([from, to].map(|p| self.0.join(p.replace('/', "\\"))))
             .output()
             .unwrap();
         assert!(ok.status.success(), "{ok:?}");

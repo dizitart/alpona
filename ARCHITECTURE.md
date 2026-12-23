@@ -13,9 +13,11 @@ One native Rust app: see where the space went, preview exactly what a cleanup wo
 ## Layout
 ```
 crates/core   scan, tree, rules, clean, dupes, apps; platform code behind cfg(target_os). No UI.
-crates/app    the `alpona` binary: GPUI app; subcommands `scan`, `junk` and `clean`
-rules/        macos.toml, compiled into the binary
-packaging/    icon, Info.plist and mac.sh, which builds target/Alpona.app
+crates/app    the `alpona` binary: GPUI app and the terminal commands
+rules/        cleanup rules and rules/known, both compiled into the program
+packaging/    icon and one script per system; packages land in target/dist
+site/         website and manual
+tools/        known.py, which builds rules/known
 ```
 Platform code is plain functions chosen by `cfg`, not a trait hierarchy: only one is ever compiled in.
 
@@ -103,7 +105,9 @@ Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked f
 | Windows | its own registered uninstaller | AppData, ProgramData, shortcuts and the install folder, by name only |
 
 - After any uninstall the same panel lists what is still there. Nothing found by name alone is ticked for you, and everything goes through the usual review.
-- "Leftovers of removed apps" is a guess: no installed app, running program or startup item has that id or maker.
+- **Known files.** `rules/known/{macos,windows,linux}.tsv` list where several thousand apps keep their files. `tools/known.py` builds them from Homebrew's uninstall steps, Winapp2, BleachBit, Mackup and xdg-ninja, and drops system files, folders that apps share, personal folders, keys, password stores and wallets. They are compiled into the program (about 1.5 MB as text), so nothing is fetched at run time. A match from the table is never better than "review", and `core::clean` protects its list whatever the table says. `known-files.yml` proposes a refresh once a month.
+- Temporary files, crash reports and startup entries with the app's name are listed too.
+- "Leftovers of removed apps" is a guess: no installed app, running program or startup item has that id or maker, or the table names an app that is not installed.
 - On Linux and Windows a dry run shows the command, and on Linux the packages that would go.
 
 ## Linux
@@ -112,7 +116,14 @@ Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked f
 - Trash as freedesktop.org describes it, also on other disks. Bind mounts and btrfs subvolumes come from `mountinfo`.
 - Desktops that give no title bar (GNOME on Wayland) get one drawn by the app.
 - No AppImage: `pkexec` cannot start a program from inside one.
+- Without a graphics card (llvmpipe) the app stops its animations; drawing them took two processor cores.
 - With Mesa 22.3's software renderer (Debian 12 without a graphics card) the window stayed black; with Debian 13 and current Fedora it draws.
+
+## Website
+`site/build.py` puts the pages into one frame, fills in the version and the table counts, and fails on a dead link. Plain HTML and CSS, no scripts. `site.yml` uploads `site/dist` to the Cloudflare Pages project `alpona` from main.
+
+## Releases
+A tag `v*` runs `release.yml`: it builds on five machines (macOS universal, Linux and Windows on x64 and Arm) and makes a **draft** release with checksums. A person publishes it. Nothing is signed yet.
 
 ## Windows
 - Deletes go through a handle opened without sharing deletion, checked by volume and file number. Junctions are removed, never entered.

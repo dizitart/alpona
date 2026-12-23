@@ -149,6 +149,8 @@ mod tests {
                             .replace('/', "\\")
                             .replace("{programdata}", r"C:\ProgramData");
                         protected_windows(&p.replacen('~', r"C:\Users\me", 1), r"C:\Users\me")
+                    } else if cfg!(windows) {
+                        None // Windows cannot judge the paths of other systems.
                     } else {
                         protected(
                             Path::new(&real.replacen('~', "/Users/me", 1)),

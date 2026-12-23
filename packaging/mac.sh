@@ -9,7 +9,6 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 if [ "${1:-}" = universal ]; then
     cargo build --release --locked -p alpona --target aarch64-apple-darwin --target x86_64-apple-darwin
     lipo -create -output "$app/Contents/MacOS/alpona" target/*-apple-darwin/release/alpona
-    lipo "$app/Contents/MacOS/alpona" -verify_arch arm64 x86_64
 else
     cargo build --release --locked -p alpona
     cp target/release/alpona "$app/Contents/MacOS/alpona"

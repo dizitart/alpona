@@ -66,10 +66,13 @@ def alpona():
 
 
 def facts():
-    count = {s: sum(1 for _ in open(REPO / f"rules/known/{s}.tsv", encoding="utf-8")) for s in ("macos", "windows", "linux")}
+    names = {s: [line.split("\t")[0] for line in open(REPO / f"rules/known/{s}.tsv", encoding="utf-8")]
+             for s in ("macos", "windows", "linux")}
+    count = {s: len(n) for s, n in names.items()}
+    apps = len({re.sub(r"\W", "", n.lower()) for ns in names.values() for n in ns})  # many are in more than one
     version = re.search(r'^version = "(.+?)"', (REPO / "Cargo.toml").read_text(), re.M)[1]
     tested = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in TESTED)
-    return {"version": version, "tested": tested, "alpona": alpona(), "apps": f"{sum(count.values()):,}",
+    return {"version": version, "tested": tested, "alpona": alpona(), "apps": f"{apps // 100 * 100:,}",
             **{f"apps_{k}": f"{v:,}" for k, v in count.items()}}
 
 

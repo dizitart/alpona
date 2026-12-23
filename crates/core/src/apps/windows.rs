@@ -252,14 +252,23 @@ pub fn orphans(all: &[App], home: &Path) -> Vec<Pick> {
         "Reference Assemblies",
         "MSBuild",
         "dotnet",
+        "Uninstall Information",
     ];
     let known = present_names(all, home);
     data_dirs(home)
         .iter()
         .chain(&program_dirs(home))
         .flat_map(|d| forgotten(d, &known, SKIP))
+        .filter(|p| !of_windows(p))
         .map(|p| guess(p, "Old, and no installed program has this name"))
         .collect()
+}
+
+/// "Windows Mail", "Microsoft SDKs" and the like come with Windows or with Microsoft's own installers.
+fn of_windows(p: &Path) -> bool {
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let name = name.to_lowercase();
+    name.starts_with("windows") || name.starts_with("microsoft")
 }
 
 /// Windows notes a switched-off entry with an odd first byte. No note means on.
@@ -382,6 +391,8 @@ mod tests {
             ]
         );
         assert_eq!(get(true).len(), 3);
+        assert!(of_windows(Path::new("C:/Program Files/Windows Mail")));
+        assert!(!of_windows(Path::new("C:/Program Files/Draw")));
         std::fs::remove_dir_all(&home).unwrap();
     }
 }

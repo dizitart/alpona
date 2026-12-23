@@ -1,33 +1,34 @@
 # HANDOFF: Alpona
 
 ## State
-macOS app 0.1.0 is built and installed at `/Applications/Alpona.app` (ad-hoc signature). Linux and Windows versions are built from the same code. Repo is local only, nothing pushed. All eight pages exist: map, Smart Scan, large and old, duplicates, apps, startup items, maintenance, history. Milestone status, with gaps, is in PLAN.md.
+Version 0.1.0 is public at `github.com/dizitart/alpona`. No release is published. All eight pages exist on macOS, Linux and Windows. Milestone status, with gaps, is in PLAN.md.
 
-- Tests: `cargo test --workspace` (29 on the Mac; 26 on Linux; 21 on Windows). Page pictures: `ALPONA_SHOTS=dir ALPONA_ROOT=folder cargo run --release -F shots`.
-- Test builds in `target/packages` (not in git): `.deb`, `.rpm`, `.tar.gz` for Arm, and `alpona.exe` for x64. Scripts: `packaging/linux.sh`, `packaging/windows.ps1`.
-- `alpona leftovers` lists files of apps that are gone (282 on this Mac; a guess, so review them).
-- Install again: `packaging/mac.sh`, quit Alpona, then `ditto target/Alpona.app /Applications/Alpona.app`.
-- Data: `~/Library/Application Support/Alpona` (`history.jsonl`; `dry-run-off` exists only when dry run is off).
-- Measured on the M2 Pro: window in about 200 ms, CPU 0 in the background and 3 to 4% of a core in front (animation), 45 MB before a scan, whole disk (3.5 million files) in 23.5 s.
+- **Build and test:** `cargo test --workspace`. Page pictures: `ALPONA_SHOTS=dir ALPONA_ROOT=folder cargo run --release -F shots`.
+- **Packages** land in `target/dist`: `packaging/mac.sh universal` (dmg, zip), `packaging/linux.sh` (deb, rpm, tar.gz), `packaging/windows.ps1` (zip, setup.exe with Inno Setup).
+- **Workflows:** `build.yml` on every push (macOS, Linux and Windows, x64 and Arm); `release.yml` on a tag `v*` makes a draft release; `site.yml` builds the site and uploads it from main once its two secrets exist; `known-files.yml` refreshes the known-files tables each month on a branch.
+- **Leftovers:** `rules/known` (from `tools/known.py`) plus identity and name. Always "review" at best.
+- **Site:** `python3 site/build.py`, output `site/dist`, project `alpona` on Cloudflare Pages. `TESTED` in build.py is the list on the download page; keep it true.
+- **Install on the Mac:** `packaging/mac.sh`, quit Alpona, then copy `target/Alpona.app` over `/Applications/Alpona.app`.
 
-**Never run for real:** the administrator path, startup on/off, maintenance tasks, freeing purgeable space on a real disk, Full Disk Access, VoiceOver, removing real user files. The real window opened, but was not clicked through; the flow is covered by off-screen tests.
+WINSTATE
 
-**Linux** was tested only in containers (X11 pictures, Wayland start). `pkexec` was replaced by a stand-in there. **Windows** was tested only under Wine: 20 of 21 tests; `recycle_bin_and_back` needs a real Recycle Bin, UAC and the window itself are untested.
+**Never run for real:** the administrator path on any system, startup on/off, most maintenance tasks, freeing purgeable space on a real disk, screen readers.
 
-**Watch:** `every_page_draws` failed once early on. The running-app check was narrowed and it has passed since, but the cause was not proven.
+**Watch:** `every_page_draws` failed once early on and has passed since; the cause was not proven.
 
 ## Open questions for the human
-- Turn on Full Disk Access for Alpona. With an ad-hoc signature it may be needed again after each reinstall.
-- Does the new look (2026-12-23) work for you? (M3 asks for approval.)
+- Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` on GitHub, run the Site workflow, then add the domain `alpona.dizitart.com` to the Pages project `alpona`.
+- Push `dizitart_com` once that site answers (its listing links there).
+- Signing certificates for macOS and Windows; without them both systems warn.
 - Trademark search for "Alpona" (not done).
-- OK to create `github.com/dizitart/alpona`? CI has never run, and it is the quickest way to test on real Windows.
 
 ## Next action
-With the owner present: grant Full Disk Access, scan the disk, review a Smart Scan dry run, then run one small real cleanup and one administrator item (M4 and M5 Verify).
+Once the site is up: tag `v0.1.0`, read the draft release, publish it, and change Alpona to "Available" in `dizitart_com/lib/site-data.ts`.
 
 ## Log
 - 2026-12-22: Name chosen, GPUI checked with a spike, plan and architecture written.
 - 2026-12-22: Built the macOS app (M1 to M7 code), tested, packaged and installed 0.1.0.
 - 2026-12-23: Redrew the interface: a colour scene and flower per page, animation, app icons. Reinstalled.
 - 2026-12-23: Purgeable and hidden space in Maintenance.
-- 2026-12-23: Leftovers after uninstalling on all systems; Linux and Windows versions, packages and CI file. Reinstalled on the Mac.
+- 2026-12-23: Leftovers after uninstalling on all systems; Linux and Windows versions, packages and CI file.
+- 2026-12-23: Known-files tables, Arm Linux and Windows tested in virtual machines, public repository, site and manual, release workflows.

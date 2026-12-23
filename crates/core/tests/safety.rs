@@ -122,6 +122,9 @@ fn anything_changed_after_review_is_skipped() {
         .to_vec();
     let plan = Plan::build(picks, Action::Delete, &t.home());
     assert_eq!(plan.items.len(), 4);
+    // Linux gives a new file the old number at once and stamps changes in steps of up to 10 ms. A file made,
+    // reviewed and replaced within one step looks the same; no review by a person is that quick.
+    std::thread::sleep(std::time::Duration::from_millis(30));
     fs::remove_file(&link).unwrap();
     symlink(&precious, &link).unwrap(); // file swapped for a link
     fs::remove_file(&file).unwrap();

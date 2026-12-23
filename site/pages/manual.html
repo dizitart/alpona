@@ -142,8 +142,18 @@ alpona space                  # purgeable and hidden space (Mac)
 alpona clean ~/old --save plan.json
                               # dry run: shows and saves a plan, changes nothing
 alpona clean --execute plan.json
-                              # carries out that plan</code></pre>
+                              # carries out that plan
+alpona update                 # looks for a new version; add --install to get it</code></pre>
 <p><code>clean</code> removes nothing unless you use <code>--execute</code> with a plan that you saved. Items that changed since then are skipped. Add <code>--permanent</code> when making the plan to skip the Trash.</p>
+
+<h2 id="updates">Updates</h2>
+<p>When Alpona opens it asks GitHub whether there is a newer version. If there is, a card above the Dry run switch says so. Nothing is installed until you press Update; then Restart opens the new version.</p>
+<ul>
+<li><b>macOS:</b> the app replaces itself. Because it is not signed with an Apple certificate yet, macOS may take the new version for another app: if folders are missing from the map, turn Full Disk Access off and on again.</li>
+<li><b>Windows:</b> the installer runs by itself after you press Restart. The version without installation (<code>.zip</code>) opens the download page instead. The Microsoft Store updates its own version.</li>
+<li><b>Linux:</b> for a <code>.deb</code> or <code>.rpm</code> you are asked for an administrator password. The <code>.tar.gz</code> version replaces its program if it is in a folder of yours.</li>
+</ul>
+<p>Every download is compared with the checksum that GitHub lists for it, and one that differs is not used. If an update fails, the version you have stays. To look by hand or to switch the check off, open Maintenance.</p>
 
 <h2 id="problems">If something goes wrong</h2>
 <h3 id="problem-less">The map shows less than the disk says is used</h3>

@@ -2,7 +2,7 @@
 
 *Alpona is the Bengali art of painting ringed white patterns on a freshly cleaned floor.*
 
-One native Rust app: see where the space went, preview exactly what a cleanup would do, then do it. Works offline. Licence: GPL-3.0-or-later.
+One native Rust app: see where the space went, preview exactly what a cleanup would do, then do it. Works offline; goes online only to look for a new version. Licence: GPL-3.0-or-later.
 
 ## Principles
 1. **Nothing is deleted that was not first shown.** Dry run and real run share one code path.
@@ -124,6 +124,23 @@ Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked f
 
 ## Releases
 A tag `v*` runs `release.yml`: it builds on five machines (macOS universal, Linux and Windows on x64 and Arm) and makes a **draft** release with checksums. A person publishes it. Nothing is signed yet.
+
+## Updates
+`core::update` asks GitHub's `releases/latest` through the system's `curl`, so no HTTP or TLS library is built in. Nothing is downloaded before the user presses Update. The file must match the SHA-256 in GitHub's answer; without one it is not offered. That proves the file is the one GitHub holds, not who made it: signing (M8) would.
+
+| Copy | How it is replaced |
+|---|---|
+| `.app` in a folder the user may change | unpacked beside it, signature and version checked, swapped, old one put back on failure |
+| Windows installer | the new installer with `/SILENT /UPDATE=1`, once Alpona has quit |
+| `.deb`, `.rpm` | `apt-get` or `rpm` through `pkexec` |
+| single Linux program in a folder the user may change | same as the `.app`, as one file |
+| Microsoft Store | never; the Store does it |
+| anything else | the download page |
+
+This is the one exception to "only `core::clean` moves or removes files", and it touches only Alpona's own program, its download and the folder it unpacks into. Dry run does not stop it. To try a packaged update, build with `ALPONA_TEST_FEED=http://127.0.0.1:port/latest.json`; finished apps ignore any such setting.
+
+## Microsoft Store
+An unsigned `.msix`, because the Store signs those itself but wants a bought certificate on a `.exe`. The package switches off the redirection of AppData and the registry, which would otherwise hide what Alpona puts back. Steps and texts: `packaging/store/GUIDE.md`.
 
 ## Windows
 - Deletes go through a handle opened without sharing deletion, checked by volume and file number. Junctions are removed, never entered.

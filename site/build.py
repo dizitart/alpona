@@ -20,7 +20,7 @@ TESTED = [
     ("macOS on Intel", "Built, not run on a real Intel Mac."),
     ("Ubuntu 26.04 on Arm", "All automatic tests. In use on the desktop: whole-disk scan, removing leftovers, putting them back."),
     ("Windows 11 on Arm", "All automatic tests; used on the desktop: installer, whole-disk scan, Smart Scan, uninstalling an app, removing its leftovers, putting one back."),
-    ("Windows on Intel or AMD", "All automatic tests. Not used on a desktop."),
+    ("Windows on Intel or AMD", "All automatic tests; used on a desktop: installer, updating, disk map, Smart Scan, dry run, duplicates."),
     ("Debian 13 and Fedora", "The packages install and the window opens."),
 ]
 
@@ -87,6 +87,7 @@ def contents(body):
 def build():
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.copytree(SITE / "static", DIST)
+    shutil.copytree(REPO / "packaging/store/images", DIST / "pictures")
     frame, known, urls = (SITE / "frame.html").read_text(), facts(), []
     for page in sorted((SITE / "pages").glob("*.html")):
         head, body = page.read_text().split("\n\n", 1)

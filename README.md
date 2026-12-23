@@ -1,11 +1,10 @@
 <div align="center">
-<img src="packaging/icon.svg" width="112" alt="">
+
+![Alpona. See what fills your disk. Sweep out what you choose. Free software for macOS, Linux and Windows.](site/static/img/banner.webp)
 
 # Alpona
 
-**See what fills your disk. Sweep out what you choose.**
-
-A disk map and cleaner for macOS, Linux and Windows. Native, offline, free software.
+A disk map and cleaner for macOS, Linux and Windows. Native, small, free software.
 
 [Website](https://alpona.dizitart.com) &nbsp; [Manual](https://alpona.dizitart.com/manual/) &nbsp; [Download](https://github.com/dizitart/alpona/releases) &nbsp; [Report a problem](https://github.com/dizitart/alpona/issues)
 
@@ -15,7 +14,7 @@ A disk map and cleaner for macOS, Linux and Windows. Native, offline, free softw
 ![The disk map: coloured rings of folders beside a list with sizes](site/static/img/map.webp)
 
 > [!IMPORTANT]
-> Alpona 0.1.0 is an early release. **Dry run is on when you first open it, and nothing can be removed while it is on.** Keep a backup, and look at what it proposes on your computer before you switch it off. [What has been tested](#what-has-been-tested) says how far to trust it.
+> Alpona is an early release. **Dry run is on when you first open it, and nothing can be removed while it is on.** Keep a backup, and look at what it proposes on your computer before you switch it off. [What has been tested](#what-has-been-tested) says how far to trust it.
 
 ## What it does
 
@@ -31,8 +30,10 @@ A disk map and cleaner for macOS, Linux and Windows. Native, offline, free softw
 | **History** | What was removed, with a way back while it is still in the Trash. |
 
 <p>
-<img src="site/static/img/smart-scan.webp" width="49%" alt="Smart Scan results grouped by kind">
-<img src="site/static/img/review.webp" width="49%" alt="The review with every path, reason and size">
+<img src="site/static/img/feature-map.webp" width="49%" alt="Your whole disk in one picture: the disk map">
+<img src="site/static/img/feature-review.webp" width="49%" alt="Nothing goes before you have seen it: the review with every path, reason and size">
+<img src="site/static/img/feature-smart-scan.webp" width="49%" alt="Finds what is safe to clear: Smart Scan results marked by risk">
+<img src="site/static/img/feature-apps.webp" width="49%" alt="Uninstall, then clear what stayed: the Apps page">
 </p>
 
 ## How it protects your files
@@ -42,7 +43,7 @@ A disk map and cleaner for macOS, Linux and Windows. Native, offline, free softw
 - Just before removal, each item is compared with what you saw. Anything that changed is skipped.
 - System folders, home folders, your main folders themselves, keys and password stores are refused, whatever is ticked.
 - One module, [`core::clean`](crates/core/src/clean.rs), is the only code that may remove or move files.
-- It makes no network connections and collects nothing.
+- It collects nothing. It goes online only to ask GitHub for a newer version, and you can switch that off.
 
 ## Install
 
@@ -58,6 +59,10 @@ Take the file for your system from [Releases](https://github.com/dizitart/alpona
 
 The files are not signed with an Apple or Microsoft certificate yet, so both systems show a warning the first time. The [manual](https://alpona.dizitart.com/manual/#install) shows what to do. On a Mac, turn on Alpona under System Settings, Privacy & Security, Full Disk Access to see every folder.
 
+## Updates
+
+When there is a newer version, Alpona says so and installs it if you press **Update**. The file is checked against the checksum GitHub lists before it is used. `alpona update` does the same in a terminal. The switch is under Maintenance.
+
 ## In a terminal
 
 ```sh
@@ -66,6 +71,7 @@ alpona junk                             # what the cleanup rules find
 alpona leftovers                        # files of apps that are gone
 alpona clean ~/old --save plan.json     # dry run: writes a plan, changes nothing
 alpona clean --execute plan.json        # carries out that plan
+alpona update --install                 # gets the newest version
 ```
 
 ## How it finds what an app left behind
@@ -85,7 +91,7 @@ Leftovers of apps that are already gone are always a guess, so none of them is t
 | Ubuntu 26.04 on Arm | All automatic tests; used on the desktop: whole-disk scan, removing leftovers, putting them back |
 | Debian 13, Fedora | Packages install and the window opens (in containers) |
 | Windows 11 on Arm | All automatic tests; used on the desktop: installer, whole-disk scan, Smart Scan, uninstalling an app, removing its leftovers, putting one back |
-| Windows on Intel or AMD | All automatic tests; not used on a desktop |
+| Windows on Intel or AMD | All automatic tests; used on a desktop: installer, updating, disk map, Smart Scan, dry run, duplicates |
 
 Not yet tried on a real computer: removing items that need an administrator, switching startup items, most maintenance tasks, and screen readers. [PLAN.md](PLAN.md) has the details.
 
@@ -98,6 +104,8 @@ You need [Rust](https://rustup.rs) 1.100 or later.
 | macOS | Xcode with the Metal toolchain | `packaging/mac.sh` | `target/Alpona.app` |
 | Linux | clang, cmake, pkg-config and the libraries in [build.yml](.github/workflows/build.yml) | `packaging/linux.sh` | `target/dist` |
 | Windows | Visual Studio C++ tools, Windows SDK; Inno Setup 6 for the installer | `packaging\windows.ps1` | `target\dist` |
+
+To put a version in the Microsoft Store, follow [its guide](packaging/store/GUIDE.md). [`art.py`](packaging/store/art.py) draws all pictures.
 
 While working on it: `cargo run -p alpona`, `cargo test --workspace`. The website is in [`site`](site): `python3 site/build.py`.
 

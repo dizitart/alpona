@@ -94,10 +94,10 @@ Built before any UI can call it, because this is the part that can destroy data.
 
 ## M8: macOS 1.0 release
 - [H] Apple Developer ID signing and notarisation. Universal `.dmg` and a Homebrew cask.
-- README with screenshots, CONTRIBUTING (how to add a rule), SECURITY, privacy statement: no telemetry, no account, no network use.
+- README with screenshots, CONTRIBUTING (how to add a rule), SECURITY, privacy statement: no telemetry, no account, no network use except looking for a new version.
 - [H] A week of daily use by the owner; [H] make the repo public and publish.
 
-**Verify:** a clean Mac installs, scans, dry-runs and cleans with no security warning; download under 20 MB; no network connection seen during a full session.
+**Verify:** a clean Mac installs, scans, dry-runs and cleans with no security warning; download under 20 MB; no network connection seen during a full session except the look for a new version.
 
 ## M9: Windows
 - NTFS: read the Master File Table directly when elevated; otherwise, and on other file systems, a normal parallel walk.
@@ -132,10 +132,10 @@ Built before any UI can call it, because this is the part that can destroy data.
 | Large and old files, duplicates, downloads | M4, M6 |
 | Similar images, menu-bar monitor | M11 |
 | Uninstaller, leftovers, login items, maintenance, privacy | M7 |
-| Malware removal, app updater | left out (owner, 2026-12-22) |
+| Malware removal, updating other apps | left out (owner, 2026-12-22) |
 
 ## Out of scope
-- Malware scanning and app updates (owner's decision).
+- Malware scanning and updating other apps (owner's decision).
 - "Free up RAM": the system manages this better, and it slows apps down.
 - Secure shredding: not reliable on SSDs. Full-disk encryption is the real answer.
 - Stripping languages or architectures from apps: breaks code signatures.

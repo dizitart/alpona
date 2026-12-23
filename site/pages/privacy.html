@@ -1,13 +1,16 @@
 title: Privacy: Alpona
-about: Alpona never connects to the internet. What it stores stays on your computer.
+about: Alpona goes online only to look for a newer version. What it stores stays on your computer.
 
 <article class="page">
 <h1>Privacy</h1>
-<p class="intro">Alpona never connects to the internet. It has no account, no statistics and no crash reports that leave your computer.</p>
+<p class="intro">Alpona has no account and no statistics, and sends no crash reports. Alpona goes online for one thing: when it opens, it asks GitHub whether there is a newer version.</p>
+<h2 id="updates">Looking for updates</h2>
+<p>That request goes to <code>api.github.com</code> and says nothing about you or your files. Like any web request it shows GitHub your internet address; <a href="https://docs.github.com/site-policy/privacy-policies/github-privacy-statement">GitHub’s privacy statement</a> covers it. If you press Update, the new version is downloaded from GitHub too.</p>
+<p>To stop it, open Maintenance and untick “Look for a new version when Alpona opens”. Alpona then stays offline until you press Look now. The version from the Microsoft Store never asks; the Store updates it.</p>
 <h2>What the app reads</h2>
 <p>It reads the names, sizes and dates of the files you ask it to scan. It reads the content of files only to compare duplicates, and icons and descriptions of apps to list them. Files that exist only in a cloud drive are never opened.</p>
 <h2>What the app stores</h2>
-<p>It keeps one folder on your computer with the history of what it removed and whether Dry run is switched off:</p>
+<p>It keeps one folder on your computer with the history of what it removed and the two switches you can set, Dry run and the look for updates:</p>
 <ul>
 <li>macOS: <code>~/Library/Application Support/Alpona</code></li>
 <li>Linux: <code>~/.local/share/alpona</code></li>

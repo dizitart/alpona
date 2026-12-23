@@ -53,6 +53,9 @@ figure { margin: 0; }
 .part > * { max-width: 72rem; margin-inline: auto; }
 .part h2 { margin-bottom: 1rem; }
 .beside { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.6rem; margin-top: 2.2rem; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1.6rem; align-items: end; margin: 1.6rem 0; padding: 0; list-style: none; }
+.gallery img { display: block; border-radius: 10px; margin-bottom: .6rem; }
 .mist { background: var(--mist); }
 .steps { counter-reset: s; list-style: none; padding: 0; margin: 1.6rem 0 0; }
 .steps li { counter-increment: s; position: relative; padding: 0 0 1.2rem 3rem; }

@@ -8,5 +8,6 @@ Of most interest is anything that lets Alpona:
 - follow a link or a swapped folder to somewhere else, above all in a cleanup that runs as administrator
 - run a program that a file on the disk chose
 - change anything while Dry run is on
+- install an update that did not come from this repository, or one that fails its checksum
 
 Tell us the version (`alpona --version`), the system and the steps. Only the newest release gets fixes.

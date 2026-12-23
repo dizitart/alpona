@@ -76,7 +76,7 @@ pub fn builtin() -> Vec<Rule> {
 }
 
 /// Matches one name against a pattern where `*` is any run of characters.
-fn wild(pat: &str, name: &str) -> bool {
+pub(crate) fn wild(pat: &str, name: &str) -> bool {
     match pat.split_once('*') {
         None => pat == name,
         Some((head, rest)) => name.strip_prefix(head).is_some_and(|tail| {

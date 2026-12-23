@@ -1,11 +1,13 @@
 #!/bin/sh
-# Builds target/linux/alpona-*.{tar.gz,deb,rpm} for this machine's processor.
+# Builds target/dist/alpona-*.{tar.gz,deb,rpm} for this machine's processor.
 # The .deb needs dpkg-deb and the .rpm needs rpmbuild; what is missing is skipped.
 set -eu
 cd "$(dirname "$0")/.."
 cargo build --release --locked -p alpona
 bin=${CARGO_TARGET_DIR:-target}/release/alpona
 out=${CARGO_TARGET_DIR:-target}/linux
+dist=${CARGO_TARGET_DIR:-target}/dist
+mkdir -p "$dist"
 version=$("$bin" --version | cut -d' ' -f2)
 arch=$(uname -m)
 root=$out/root
@@ -16,7 +18,7 @@ install -m644 packaging/alpona.desktop "$root/usr/share/applications/alpona.desk
 install -m644 packaging/icon.png "$root/usr/share/icons/hicolor/256x256/apps/alpona.png"
 install -m644 packaging/icon.svg "$root/usr/share/icons/hicolor/scalable/apps/alpona.svg"
 install -m644 LICENSE "$root/usr/share/doc/alpona/copyright"
-tar -C "$root" --owner=0 --group=0 -czf "$out/alpona-$version-$arch.tar.gz" usr
+tar -C "$root" --owner=0 --group=0 -czf "$dist/alpona-$version-linux-$arch.tar.gz" usr
 
 if command -v dpkg-deb >/dev/null; then
     mkdir -p "$out/deb/DEBIAN"
@@ -35,7 +37,7 @@ Recommends: pkexec | policykit-1, xdg-desktop-portal
 Description: Disk map and cleaner
  Shows where disk space went and cleans it after a dry run.
 END
-    dpkg-deb --root-owner-group --build "$out/deb" "$out/alpona_${version}_$(dpkg --print-architecture).deb"
+    dpkg-deb --root-owner-group --build "$out/deb" "$dist/alpona_${version}_$(dpkg --print-architecture).deb"
 fi
 
 if command -v rpmbuild >/dev/null; then
@@ -57,6 +59,7 @@ cp -a $(realpath "$root")/usr %{buildroot}/
 /usr/share/icons/hicolor/*/apps/alpona.*
 /usr/share/doc/alpona
 END
-    rpmbuild --quiet -bb --define "_topdir $(realpath "$out")/rpm" --define "_rpmdir $(realpath "$out")" "$out/alpona.spec"
+    rpmbuild --quiet -bb --define "_topdir $(realpath "$out")/rpm" --define "_rpmdir $(realpath "$dist")" \
+        --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" "$out/alpona.spec"
 fi
-find "$out" -maxdepth 2 \( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) -exec ls -lh {} +
+ls -lh "$dist"

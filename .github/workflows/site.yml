@@ -1,0 +1,48 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'crates/app/Cargo.toml', 'Cargo.toml', '.github/workflows/site.yml']
+  pull_request:
+    paths: ['site/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    env:
+      READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+      # Fills the page frame and checks every link; stops on a broken one.
+      - name: Build
+        run: python3 site/build.py
+      - uses: actions/upload-artifact@v7
+        with: { name: site, path: site/dist }
+
+      - name: Not uploaded
+        if: env.READY != 'true'
+        run: echo "::notice::Built, not uploaded. Uploads need main and the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID."
+      - name: Make the Cloudflare Pages project the first time
+        if: env.READY == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 pages project list | grep -qw alpona ||
+            npx --yes wrangler@4 pages project create alpona --production-branch=main
+      - name: Upload to Cloudflare Pages
+        if: env.READY == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site/dist --project-name=alpona --branch=main

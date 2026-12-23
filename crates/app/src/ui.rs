@@ -182,7 +182,9 @@ pub fn open() {
                 ..Default::default()
             },
             |window, cx| {
-                cx.set_reduce_motion(reduced_motion());
+                // Without a graphics card every frame is drawn by the processor: over two cores in a VM.
+                let slow = window.gpu_specs().is_some_and(|g| g.is_software_emulated);
+                cx.set_reduce_motion(slow || reduced_motion());
                 let ui = cx.new(|cx| Ui::new(alpona_core::home(), cli::data_dir(), window, cx));
                 ui.update(cx, |ui, cx| ui.follow_window(window, cx));
                 ui
@@ -911,10 +913,13 @@ impl Ui {
                 let icons = all
                     .iter()
                     .map(|a| {
-                        Some(Arc::new(Image::from_bytes(
-                            ImageFormat::Png,
-                            apps::icon(&a.path)?,
-                        )))
+                        let data = apps::icon(&a.path)?;
+                        let kind = if data.starts_with(b"\x89PNG") {
+                            ImageFormat::Png
+                        } else {
+                            ImageFormat::Svg
+                        };
+                        Some(Arc::new(Image::from_bytes(kind, data)))
                     })
                     .collect();
                 (all, icons)

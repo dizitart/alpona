@@ -1,0 +1,26 @@
+name: Refresh known files
+
+# Builds rules/known again from the public lists each month and leaves the change on a branch to review.
+on:
+  schedule:
+    - cron: '23 4 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/known.py --fetch "$RUNNER_TEMP/lists"
+      - name: Push a branch when something changed
+        run: |
+          git diff --quiet -- rules/known && { echo "nothing new"; exit 0; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c known-files
+          git commit -qm "Refresh the tables of known files" -- rules/known
+          git push -f origin known-files
+          echo "::notice::Review it: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/known-files?expand=1"

@@ -1,0 +1,811 @@
+.ffmpeg	ffmpeg	~/.ffmpeg
+abcde	abcde	~/.abcde.conf
+abook	abook	~/.abook
+Ack	ack	~/.ackrc
+acme.sh	acmesh	~/.acme.sh
+act	act	~/.actrc
+Adanaxis	adanaxis	~/.adanaxis
+Adobe Reader	acroread|adobeacrobat|adobereader	~/.adobe/Acrobat
+Aegisub	aegisub	~/.aegisub
+aerospace	aerospace	~/.aerospace.toml	~/.config/aerospace
+Akamai-CLI	akamaicli	~/.edgerc
+Alacritty	alacritty	~/.alacritty.toml	~/.alacritty.yml	~/.config/alacritty
+alpine	alpine	~/.addressbook	~/.newsrc	~/.pine-debug1	~/.pine-debug2	~/.pine-debug3	~/.pine-debug4	~/.pine-interrupted-mail	~/.pinerc
+ALSA	alsa	~/.asoundrc
+Amethyst	amethyst	~/.config/amethyst
+Ammonite	ammonite	~/.ammonite
+aMSN	amsn	~/.amsn
+aMule	amule	~/.aMule
+Ancient Domains of Mystery	ancientdomainsofmystery	~/.adom.data
+android	android	~/.android
+Android Studio	androidstudio	~/.emulator_console_auth_token
+Android Studio	androidstudio|studio|studio64|studiosh	~/.cache/Google/AndroidStudio*
+Ansible	ansible	~/.ansible	~/.ansible.cfg
+anthy	anthy	~/.anthy
+antigen	antigen	~/.antigen
+antimicrox	antimicrox	~/.antimicro	~/.antimicrox
+anydesk	anydesk	~/.anydesk
+Apache Directory Studio	apachedirectorystudio	~/.ApacheDirectoryStudio
+Apache OpenOffice	apacheopenoffice|openoffice|soffice|sofficebin	~/.openoffice	~/.openoffice.org	~/.openoffice.org2	~/.openoffice.org2.0
+apache_beam	apachebeam	~/.apache_beam
+aptitude	aptitude	~/.aptitude/config
+apvlv	apvlv	~/.apvlvrc
+arandr	arandr	~/.screenlayout
+Arara	arara	~/.araraconfig.yaml
+arduino	arduino	~/.arduino-create	~/.arduino15	~/.jssc
+aria2_dir	aria2dir	~/.aria2/aria2.conf	~/.aria2/dht.dat
+aria2c	aria2c	~/.config/aria2
+Arm	arm	~/.arm
+Artistic Style	artisticstyle|astyle	~/.astylerc
+asciinema	asciinema	~/.config/asciinema
+asdf	asdf	~/.asdfrc	~/.default-gems	~/.default-golang-pkgs	~/.default-mix-commands	~/.default-npm-packages	~/.default-python-packages
+asdf-vm	asdfvm	~/.asdf	~/.asdfrc
+ash	ash	~/.ash_history
+asp.net	aspnet	~/.aspnet
+Aspell	aspell	~/.aspell.*	~/.aspell.conf	~/.aspell.en.prepl	~/.aspell.en.pws
+asunder	asunder	~/.asunder	~/.asunder_album_artist	~/.asunder_album_genre	~/.asunder_album_title
+asymptote	asymptote	~/.asy
+Atom	atom	~/.atom
+atuin	atuin	~/.atuin
+Audacious	audacious	~/.cache/audacious	~/.config/audacious
+Audacity	audacity	~/.audacity-data
+Autojump	autojump	~/.local/share/autojump
+Autokey	autokey	~/.config/autokey
+avidemux	avidemux	~/.avidemux6
+awesome	awesome	~/.awesome-errors
+azure-devops	azuredevops	~/.azure-devops
+babashka	babashka	~/.bb_repl_history
+Back In Time	backintime	~/.local/share/backintime
+bash	bash	~/.oh-my-bash
+Bash it	bashit	~/.bash_it
+bash-completion	bashcompletion	~/.bash_completion
+bashdb	bashdb	~/.bashdb_hist	~/.bashdbinit
+Bat	bat	~/.config/bat
+bazaar	bazaar	~/.bazaar	~/.bzr.log
+Beagle	beagle	~/.beagle
+Beets	beets	~/.config/beets
+berkshelf	berkshelf	~/.berkshelf
+Binary Ninja	binaryninja	~/.binaryninja
+bindle	bindle	~/.bindle	~/.bindlerc	~/.dotsrc
+binwalk	binwalk	~/.binwalk
+Bitchx	bitchx	~/.bitchxrc	~/.ircservers
+Blackfire	blackfire	~/.blackfire.ini
+ble.sh	blesh	~/.blerc
+Blender	blender	~/.blender	~/.config/blender
+bogofilter	bogofilter	~/.bogofilter
+BOINC	boinc	~/.BOINC	~/.BOINC Manager
+bpython	bpython	~/.pythonhist
+Brave	brave|bravebrowser	~/.cache/BraveSoftware	~/.config/BraveSoftware
+btop	btop	~/.config/btop
+btpd	btpd	~/.btpd
+bubblewrap	bubblewrap	~/.bubblewrap
+Bump	bump	~/.bump.json
+bun	bun	~/.bun
+Bundler	bundler	~/.bundle/config
+burpsuite	burpsuite	~/.BurpSuite
+Byobu	byobu	~/.byobu	~/.byoburc	~/.byoburc.screen	~/.byoburc.tmux
+bytecode viewer	bytecodeviewer	~/.Bytecode-Viewer
+cabal	cabal	~/.cabal
+calc	calc	~/.calc_history
+calcurse	calcurse	~/.calcurse
+Calibre	calibre	~/.config/calibre
+carbon-now-cli	carbonnowcli	~/.carbon-now.json
+cassandra-cqlsh	cassandracqlsh	~/.cassandra/cqlsh_history	~/.cassandra/cqlshrc
+cataclysm-dda	cataclysmdda	~/.cataclysm-dda
+ccache	ccache	~/.ccache
+cd-bookmark	cdbookmark	~/.cdbookmark
+Cerebro	cerebro	~/.config/Cerebro
+cgdb	cgdb	~/.cgdb
+chatty	chatty	~/.chatty
+Cheat	cheat	~/.cheat	~/.config/cheat
+Chef	chef	~/.chef
+chez	chez	~/.chezscheme_history
+chirp	chirp	~/.chirp
+chktex	chktex	~/.chktexrc
+choosenim	choosenim	~/.choosenim
+Chromium	chrome|chromium|chromiumbrowser	~/.cache/chromium	~/.config/chromium
+chunkwm	chunkwm	~/.chunkwm_plugins	~/.chunkwmrc
+Cider	cider	~/.cider
+cinelerra	cinelerra	~/.bcast5
+cinnamon	cinnamon	~/.cinnamon/backgrounds	~/.cinnamon/configs	~/.cinnamon/glass.log	~/.cinnamon/harvester.log	~/.cinnamon/panel-launchers	~/.cinnamon/spices.cache
+citra	citra	~/.citra-emu
+Citrix Workspace App	citrixworkspaceapp	~/.ICAClient
+clang-format	clangformat	~/.clang-format
+clangd	clangd	~/.clangd
+ClashX	clashx	~/.config/clash
+Claude Code	claudecode	~/.claude	~/.claude.json
+claws-mail	clawsmail	~/.claws-mail
+clickhouse	clickhouse	~/.clickhouse-client-history
+clojure	clojure	~/.clojure	~/.gitlibs
+clusterssh	clusterssh	~/.clusterssh
+cmake	cmake	~/.cmake
+CocoaPods	cocoapods	~/.cocoapods
+codeium.vim	codeiumvim	~/.codeium
+Codex	codex	~/.codex
+colima	colima	~/.colima
+Composer	composer	~/.composer
+conan	conan	~/.conan
+conda	conda	~/.conda/.condarc	~/.conda/condarc	~/.conda/condarc.d	~/.conda/environments.txt	~/.condarc
+Configuration for Termux	configurationfortermux|termux	~/.termux
+Conky	conky	~/.conkyrc
+Consular	consular	~/.config/consular	~/.consularc
+Context7	context7	~/.context7
+cookiecutter	cookiecutter	~/.cookiecutter_replay	~/.cookiecutterrc	~/.cookiecutters
+CopyQ	copyq	~/.config/copyq
+cozy	cozy	~/.cozy
+cpanminus	cpanminus	~/.cpanm
+crawl	crawl	~/.crawl
+crossnote	crossnote	~/.mume
+Cryptomator	cryptomator	~/.Cryptomator
+Ctags	ctags	~/.ctags	~/.ctags.d	~/.ctagsrc
+Cursor	cursor	~/.config/Cursor
+cVim	cvim	~/.cvimrc
+d-feet	dfeet	~/.d-feet
+darcs	darcs	~/.darcs
+dart	dart	~/.dart	~/.dart-tool	~/.dartServer	~/.pub-cache
+davfs2	davfs2	~/.davfs2
+DbVisualizer	dbvisualizer	~/.dbvis
+deepin-dde-dock	deepinddedock	~/.config/deepin/dde-dock.conf
+deepin-dde-file-manager	deepinddefilemanager	~/.config/deepin/dde-file-manager.json
+deepin-terminal	deepinterminal	~/.config/deepin/deepin-terminal
+delve	delve	~/.dlv
+deno	deno	~/.deno
+devedeng	devedeng	~/.devedeng
+Devil's Pie	devilspie	~/.devilspie
+Devilspie2	devilspie2	~/.config/devilspie2
+dhex	dhex	~/.dhexrc
+dia	dia	~/.dia
+dict	dict	~/.dictrc
+dig	dig	~/.digrc
+dircolors	dircolors	~/.dircolors
+Discord	discord|discordcanary|discorddevelopment|discordptb	~/.config/discord	~/.config/discordcanary	~/.config/discorddevelopment	~/.config/discordptb
+distcc	distcc	~/.distcc
+Docker Desktop	comdockerbackend|docker|dockerdesktop	~/.cache/Docker Desktop	~/.config/Docker Desktop
+Dolphin Emulator	dolphinemulator	~/.dolphin-emu
+dolt	dolt	~/.dolt
+Doom Emacs	doomemacs	~/.config/doom	~/.doom.d
+dosbox	dosbox	~/.dosbox
+Double Commander	doublecmd|doublecommander	~/.config/doublecmd
+Draft	draft	~/.draft
+Dropbox	dropbox	~/.dropbox	~/.dropbox-dist
+Drush	drush	~/.drush
+dub package manager	dubpackagemanager	~/.dub
+dwarffortress	dwarffortress	~/.dwarffortress
+Eagle Mode	eaglemode	~/.eaglemode
+earthly	earthly	~/.earthly
+easyocr	easyocr	~/.EasyOCR
+EasyTAG	easytag	~/.cache/easytag	~/.config/easytag	~/.easytag
+Eclipse	eclipse	~/.eclipse
+elan	elan	~/.elan
+Electron apps built from source	electronappsbuiltfromsource	~/.electron-gyp	~/.electron-rebuild-cache
+ELinks	elinks	~/.elinks
+elixir	elixir	~/.mix
+elm	elm	~/.elm
+Emacs	emacs	~/.config/emacs	~/.emacs	~/.emacs.d
+emesene	emesene	~/.config/emesene1.0	~/.config/emesene2
+emscripten	emscripten	~/.emscripten
+emulationstation-de	emulationstationde	~/.emulationstation
+Epiphany	epiphany	~/.cache/epiphany-browser	~/.config/epiphany
+EqualX	equalx	~/.equalx
+Eshell	eshell	~/.eshell
+ESLint	eslint	~/.eslintignore	~/.eslintrc	~/.eslintrc.js	~/.eslintrc.json	~/.eslintrc.yaml	~/.eslintrc.yml
+ESP-IDF	espidf	~/.espressif
+espanso	espanso	~/.config/espanso
+everdev	everdev	~/.everdev
+Evolution	evolution	~/.cache/evolution	~/.evolution
+Exaile	exaile	~/.exaile
+Exercism	exercism	~/.config/exercism	~/.exercism	~/.exercism.json
+expo	expo	~/.expo
+Factory Droid	factorydroid	~/.factory/AGENTS.md	~/.factory/auth.json	~/.factory/commands	~/.factory/config.json	~/.factory/droids	~/.factory/mcp.json	~/.factory/settings.json
+fasd	fasd	~/.fasd	~/.fasdrc
+fastlane	fastlane	~/.fastlane
+fceux	fceux	~/.fceux
+Feed the Beast	feedthebeast	~/.ftba
+Feed the Beast Classic	feedthebeastclassic	~/.ftb	~/.ftblauncher
+feh	feh	~/.fehbg
+fennel	fennel	~/.fennelrc
+fetchmail	fetchmail	~/.fetchmailrc
+FileZilla	filezilla	~/.config/filezilla	~/.filezilla
+finicky	finicky	~/.finicky.js
+Firedragon	firedragon	~/.firedragon
+Firefox	firefox|firefoxbin|firefoxesr	~/.config/mozilla/firefox
+fish	fish	~/.local/share/fish
+Fisher	fisher	~/.config/fish/fish_plugins
+fjira	fjira	~/.fjira
+flake8	flake8	~/.config/flake8	~/.flake8
+Flameshot	flameshot	~/.config/flameshot
+Flash Player	flash|flashplayer	~/.adobe/Flash_Player	~/.macromedia/Flash_Player
+Fleet	fleet	~/.fleet
+FlexGet	flexget	~/.config/flexget	~/.flexget
+Flipper	flipper	~/.flipper
+FLTK	fltk	~/.fltk
+flutter	flutter	~/.flutter	~/.flutter_settings	~/.flutter_tool_state
+flyctl	flyctl	~/.fly
+fnm	fnm	~/.fnm
+FontForge	fontforge	~/.FontForge	~/.PfaEdit
+Franz	franz	~/.config/Franz
+FreeCAD	freecad	~/.FreeCAD/Gui	~/.FreeCAD/Macro	~/.FreeCAD/Mod	~/.FreeCAD/system.cfg	~/.FreeCAD/user.cfg
+freerdp	freerdp	~/.freerdp
+freesweep	freesweep	~/.sweeprc	~/.sweeptimes
+fzf	fzf	~/.fzf	~/.fzf.bash	~/.fzf.zsh
+gajim	gajim	~/.gajim
+gcalcli	gcalcli	~/.galcli_oauth	~/.gcalcli_cache
+gconf	gconf	~/.gconf.path
+gdb	gdb	~/.gdb_history	~/.gdbinit
+Geary	geary	~/.cache/geary	~/.local/share/geary
+gedit	gedit	~/.cache/gedit
+GEF	gef	~/.gef.rc
+get_iplayer	getiplayer	~/.get_iplayer
+getmail	getmail	~/.getmail
+gFTP	gftp	~/.gftp
+GHC	ghc	~/.agda	~/.ghc
+ghci	ghci	~/.ghci
+ghcup	ghcup	~/.ghcup
+Ghidra	ghidra	~/.ghidra
+Ghostty	ghostty	~/.config/ghostty
+Ghostwriter	ghostwriter	~/.config/ghostwriter
+giada	giada	~/.giada
+gimp	gimp	~/.gimp
+GIMP	gimp|gimp210|gimp24|gimp26|gimp28	~/.config/GIMP	~/.gimp-2.4	~/.gimp-2.6	~/.gimp-2.8
+Git	git	~/.config/git	~/.gitk
+Git Hooks	githooks	~/.git_hooks
+GitKraken	gitkraken	~/.gitkraken
+gitmoji-cli	gitmojicli	~/.gitmoji/gitmojis.json
+GL-117	gl117	~/.gl-117
+gliv	gliv	~/.glivrc
+gmailctl	gmailctl	~/.config/gmailctl	~/.gmailctl
+gmrun	gmrun	~/.gmrun_history	~/.gmrunrc
+GMVault	gmvault	~/.gmvault
+Gnash	gnash	~/.gnash
+Gnome SSH Tunnel Manager	gnomesshtunnelmanager|gstm	~/.gSTM
+GNU Enscript	gnuenscript	~/.enscriptrc
+GNU solfege	gnusolfege	~/.solfege	~/.solfegerc
+GNU Stow	gnustow	~/.stow-global-ignore	~/.stowrc
+gnu-screen	gnuscreen	~/.screenrc
+gnuplot	gnuplot	~/.gnuplot_history
+gnuradio	gnuradio	~/.gnuradio
+Godot	godot	~/.godot
+Goku	goku	~/.config/karabiner.edn
+Goldendict	goldendict	~/.goldendict
+goobookrc	goobookrc	~/.goobookrc
+GoodSync	goodsync	~/.goodsync
+Google Chrome	chrome|googlechrome	~/.cache/google-chrome	~/.cache/google-chrome-beta	~/.cache/google-chrome-canary	~/.cache/google-chrome-unstable	~/.config/google-chrome	~/.config/google-chrome-beta	~/.config/google-chrome-canary	~/.config/google-chrome-unstable
+Google Earth	googleearth	~/.googleearth
+google-cloud-sdk	googlecloudsdk	~/.gsutil
+gore	gore	~/.gore
+GoShare	goshare	~/.config/dictget/goshare
+gphoto	gphoto	~/.gphoto
+gPodder	gpodder	~/.cache/gpodder	~/.config/gpodder
+gq-ldap-client	gqldapclient	~/.gq-state
+gramps	gramps	~/.gramps
+grip	grip	~/.grip
+groovy	groovy	~/.groovy
+grsync	grsync	~/.grsync
+gThumb	gthumb	~/.config/gthumb
+gtk-1	gtk1	~/.gtkrc
+gtk-3	gtk3	~/.gtk-bookmarks
+gtk-recordmydesktop	gtkrecordmydesktop	~/.gtk-recordmydesktop
+guile	guile	~/.guile_history
+Gwenview	gwenview	~/.local/share/gwenview
+Hammerspoon	hammerspoon	~/.hammerspoon
+helix	helix	~/.config/helix
+helm	helm	~/.helm
+helm-synth	helmsynth	~/.helm	~/.helm-synth
+Heroku	heroku	~/.heroku
+HexChat	hexchat	~/.config/hexchat
+Hippo OpenSim Viewer	hippoopensimviewer	~/.hippo_opensim_viewer
+hmcl	hmcl	~/.hmcl
+Homebrew	homebrew	~/.Brewfile
+Homebridge	homebridge	~/.homebridge
+hplip	hplip	~/.hplip
+hstr	hstr	~/.hstr_blacklist	~/.hstr_favorites
+HTML Tidy	htmltidy|tidy	~/.tidyrc
+Htop	htop	~/.config/htop	~/.htoprc
+HTTPie	httpie	~/.httpie
+hub	hub	~/.config/hub
+hunspell	hunspell	~/.hunspell_*
+hydrogen	hydrogen	~/.hydrogen
+Hyper.app	hyper|hyperapp	~/.hyper.js
+hypnotix	hypnotix	~/.hypnotix
+Hyprland	hyprland	~/.hyprland
+i2cssh	i2cssh	~/.i2csshrc
+i3status	i3status	~/.i3status.conf
+Icedove	icedove|icedovebin	~/.icedove
+IDA Pro	idapro	~/.idapro
+IdeaVim	ideavim	~/.ideavimrc
+idris	idris	~/.idris
+imapfilter	imapfilter	~/.imapfilter
+imwheel	imwheel	~/.imwheelrc
+influx-cli	influxcli	~/.influx_history
+inkscape	inkscape	~/.config/inkscape	~/.inkscape
+Insomnia	insomnia	~/.config/Insomnia
+install4j	install4j	~/.install4j
+intellij	intellij	~/.jdks
+IntelliJ IDEA	intellijidea	~/.IntelliJIdea12	~/.IntelliJIdea13	~/.IntelliJIdea14	~/.IntelliJIdea15
+ipfs	ipfs	~/.ipfs
+IPython	ipython	~/.ipython
+irb history	irbhistory	~/.irb_history	~/.irbrc
+Irssi	irssi	~/.irssi
+itch	itch	~/.itch
+iTerm2	iterm2	~/.config/iterm2	~/.iterm2	~/.iterm2_shell_integration.fish
+iTermocil	itermocil	~/.itermocil
+iwctl	iwctl	~/.iwctl_history
+jack2	jack2	~/.jackdrc
+jameica	jameica	~/.jameica	~/.jameica.properties
+Janky Borders	jankyborders	~/.config/borders/bordersrc
+Janus	janus	~/.janus	~/.vimrc.after	~/.vimrc.before
+jfrog-cli	jfrogcli	~/.jfrog
+jgmenu	jgmenu	~/.jgmenu-lockfile
+jmol	jmol	~/.jmol
+john	john	~/.john
+Joplin	joplin	~/.config/joplin-desktop	~/.joplin
+JOSM	josm	~/.josm
+jpilot	jpilot	~/.jpilot
+jrnl	jrnl	~/.config/jrnl	~/.jrnl_config
+JS Beautifier	jsbeautifier	~/.jsbeautifyrc
+JSHint	jshint	~/.jshintrc
+Julia	julia	~/.julia	~/.juliarc.jl
+Jupyter	jupyter	~/.jupyter
+k9s	k9s	~/.config/k9s	~/.k9s
+Kaggle	kaggle	~/.kaggle
+kani	kani	~/.kani
+Karabiner Elements	karabinerelements	~/.config/karabiner
+Kdenlive	kdenlive	~/.config/kdenliverc
+Keybase	keybase	~/.keybase
+keynav	keynav	~/.keynavrc
+khd	khd	~/.khdrc
+kite	kite	~/.kite
+kitty	kitty	~/.config/kitty
+kivy	kivy	~/.kivy
+kodi	kodi	~/.kodi
+koka	koka	~/.koka
+kotlin	kotlin	~/.konan
+Krew	krew	~/.krew
+kscript	kscript	~/.kscript
+Kwm	kwm	~/.kwm
+latexmk	latexmk	~/.latexmkrc
+lazarus	lazarus	~/.lazarus
+lazygit	lazygit	~/.config/lazygit
+lbdb	lbdb	~/.lbdb/lbdbrc	~/.lbdb/rc	~/.lbdbrc
+ledger	ledger	~/.pricedb
+Leiningen	leiningen	~/.lein
+lens	lens	~/.k8slens
+less	less	~/.lesshst	~/.lesskey
+lexaloffle	lexaloffle	~/.lexaloffle
+lftp	lftp	~/.lftp
+lgogdownloader	lgogdownloader	~/.gogdownloader
+libdvdcss	libdvdcss	~/.dvdcss
+LibreOffice	libreoffice	~/.config/libreoffice
+LibreOffice	libreoffice|soffice|sofficebin	~/.config/libreoffice	~/.libreoffice
+Librewolf	librewolf	~/.librewolf
+LibreWolf	librewolf|librewolfbin	~/.cache/librewolf	~/.config/librewolf	~/.librewolf
+libx11	libx11	~/.compose-cache
+Liferea	liferea|lifereabin	~/.cache/liferea	~/.config/liferea	~/.liferea_1.4	~/.liferea_1.6	~/.liferea_1.8	~/.local/share/liferea
+liftoff	liftoff	~/.liftoffrc
+LightPaper	lightpaper	~/.lightpaper
+lima	lima	~/.lima
+links	links	~/.links
+Links 2	links2	~/.links2
+Liquid Prompt	liquidprompt	~/.config/liquidpromptrc	~/.liquidpromptrc
+Livestreamer	livestreamer	~/.config/livestreamer	~/.livestreamerrc
+lldb	lldb	~/.lldb	~/.lldbinit
+LMMS	lmms	~/.lmmsrc.xml
+lnav	lnav	~/.lnav
+Logseq	logseq	~/.logseq
+Lollypop	lollypop	~/.local/share/lollypop
+ltrace	ltrace	~/.ltrace.conf
+lua	lua	~/.luahistory	~/.luarocks
+Luftrausers	luftrausers	~/.LUFTRAUSERS
+Lunar Client	lunarclient	~/.lunarclient
+LunarVim	lunarvim	~/.config/lvim/config.lua
+lyrics	lyrics	~/.lyrics
+m17n	m17n	~/.m17n.d
+Mackup	mackup	~/.mackup	~/.mackup.cfg
+Maid	maid	~/.maid
+MakeMKV	makemkv	~/.MakeMKV
+mako	mako	~/.config/mako
+mamba	mamba	~/.mamba	~/.mambarc
+mame	mame	~/.mame
+Maple	maple	~/.flexlmrc	~/.maple	~/.maplesoft
+mapscii	mapscii	~/.mapscii
+maptool	maptool	~/.maptool-rptools
+Marble	marble	~/.local/share/marble
+mathematica	mathematica	~/.Mathematica	~/.Wolfram
+mathomatic	mathomatic	~/.matho_history	~/.mathomaticrc
+MATLAB	matlab	~/.matlab
+matplotlib	matplotlib	~/.matplotlib
+maxima	maxima	~/.maxima
+mcfly	mcfly	~/.mcfly/history.db
+mediainfo-gui	mediainfogui	~/.mediainfo-gui
+mediawiki	mediawiki	~/.mweval_history	~/.mwsql_history
+mednafen	mednafen	~/.mednafen
+Mercurial	mercurial	~/.hgignore_global
+Metacity	metacity	~/.metacity
+metasploit	metasploit	~/.msf4
+Micro	micro	~/.config/micro
+Microsoft Edge	microsoftedge|msedge	~/.cache/microsoft-edge	~/.cache/microsoft-edge-beta	~/.config/microsoft-edge	~/.config/microsoft-edge-beta
+Midori	midori	~/.cache/midori	~/.config/midori
+milkytracker	milkytracker	~/.milkytracker_config
+minecraft	minecraft	~/.betacraft	~/.minecraft
+minetest	minetest	~/.minetest
+minicom	minicom	~/.minirc.dfl
+minikube	minikube	~/.minikube
+mintty	mintty	~/.minttyrc
+Miro	miro	~/.miro
+mise	mise	~/.mise.toml
+mise-en-place	mise|miseenplace	~/.config/.mise	~/.config/.mise.toml	~/.config/mise	~/.config/mise.toml	~/.mise	~/.mise.toml
+mitmproxy	mitmproxy	~/.mitmproxy
+Mixx	mixx	~/.mixxx
+mlterm	mlterm	~/.mlterm
+moc	moc	~/.moc
+Mole	mole	~/.config/mole
+MongoDB	mongodb	~/.dbshell	~/.mongodb	~/.mongorc.js
+mono	mono	~/.mono
+most	most	~/.mostrc
+mozc	mozc	~/.mozc
+mp3splt-gtk	mp3spltgtk	~/.mp3splt-gtk
+mpd	mpd	~/.mpd	~/.mpdconf
+mplayer	mplayer	~/.mplayer
+MPS Youtube	mpsyoutube	~/.config/mps-youtube
+MPV	mpv	~/.config/mpv	~/.mpv
+mtPaint	mtpaint	~/.mtpaint
+mujoco	mujoco	~/.mujoco
+MusicBrainz Picard	musicbrainzpicard	~/.config/MusicBrainz
+mutagen	mutagen	~/.mutagen
+mycli	mycli	~/.mycli-history	~/.mycli.log	~/.myclirc
+mypaint	mypaint	~/.mypaint
+mypy	mypy	~/.mypy.ini	~/.mypy_cache
+myrepos	myrepos	~/.mrconfig
+MySQL	mysql	~/.mysql_history
+mysql-workbench	mysqlworkbench	~/.mysql/workbench
+Nano	nano	~/.nano	~/.nanorc
+Nautilus	nautilus	~/.nautilus
+ncmpc	ncmpc	~/.ncmpc
+ncmpcpp	ncmpcpp	~/.lyrics	~/.ncmpcpp
+Neofetch	neofetch	~/.config/neofetch
+neomutt	neomutt	~/.mutt_certificates
+neovim	neovim	~/.config/nvim/colors	~/.config/nvim/compiler	~/.config/nvim/ftdetect	~/.config/nvim/ftplugin	~/.config/nvim/indent	~/.config/nvim/init.lua	~/.config/nvim/init.vim	~/.config/nvim/lua	~/.config/nvim/plugin	~/.config/nvim/syntax	~/.nvim	~/.nviminfo	~/.nvimlog	~/.nvimrc
+nestopia	nestopia	~/.nestopia
+netbeans	netbeans	~/.netbeans
+netexec	netexec	~/.nxc
+Nethack	nethack	~/.nethackrc
+Netlify	netlify	~/.netlify
+Neverball	neverball	~/.neverball	~/.neverball-dev
+newsbeuter	newsbeuter	~/.newsbeuter
+newsboat	newsboat	~/.newsboat
+Nexuiz by Alientrap Games	nexuiz|nexuizbyalientrapgames	~/.nexuiz
+ngrok	ngrok	~/.ngrok	~/.ngrok2
+nimble	nimble	~/.nimble
+nmap	nmap	~/.zenmap
+nmcli	nmcli	~/.nmcli
+node-gyp	nodegyp	~/.node-gyp
+nodenv	nodenv	~/.nodenv
+Nomacs	nomacs	~/.config/nomacs
+Notify OSD	notifyosd	~/.cache/notify-osd.log
+notion	notion	~/.notion-enhancer
+notion-enhancer	notionenhancer	~/.notion-enhancer
+notmuch	notmuch	~/.notmuch-config
+npmrc	npmrc	~/.npmrcs
+nrfutil	nrfutil	~/.nrfutil
+Nushell	nushell	~/.config/nushell
+nvidia-settings	nvidiasettings	~/.nvidia-settings-rc
+nvpy	nvpy	~/.nvpy.cfg
+nwinkler	nwinkler	~/.nwinkler_random_colors
+nyx	nyx	~/.nyx
+Octave	octave	~/.octave_hist	~/.octave_packages	~/.octaverc
+Oh My Fish	ohmyfish	~/.config/omf
+Oh My Tmux	ohmytmux	~/.tmux.conf.local
+ohmyzsh	ohmyzsh	~/.oh-my-zsh	~/.zshrc.pre-oh-my-zsh
+ollama	ollama	~/.ollama
+OmniSharp	omnisharp	~/.omnisharp
+opam	opam	~/.opam
+openal	openal	~/.alsoftrc
+openbox	openbox	~/.config/openbox
+OpenCode	opencode	~/.config/opencode	~/.local/share/opencode
+OpenJFX	openjfx	~/.openjfx
+Openshot	openshot	~/.openshot	~/.openshot_qt
+opentyrian	opentyrian	~/.opentyrian
+Opera	opera|operadeveloper	~/.cache/opera	~/.config/opera	~/.opera
+Oracle Cloud Infrastructure CLI	oci|oraclecloudinfrastructurecli	~/.oci
+OrbStack	orbstack	~/.orbstack
+osc	osc	~/.osc_cookiejar	~/.oscrc
+osmos	osmos	~/.Osmos
+pacman	pacman	~/.makepkg.conf
+Pale Moon	palemoon	~/.moonchild productions
+panda3d	panda3d	~/.panda3d
+Pandoc	pandoc	~/.pandoc
+paradox games	paradoxgames	~/.paradoxinteractive	~/.paradoxlauncher
+parallel	parallel	~/.parallel
+parsec	parsec	~/.parsec
+pciutils	pciutils	~/.pciids-cache
+pCloud	pcloud	~/.pcloud
+pcsx2	pcsx2	~/.pcsx2
+pcsxr	pcsxr	~/.pcsxr
+pdb	pdb	~/.pdbhistory
+PDFedit	pdfedit	~/.pdfedit
+PDFjam	pdfjam	~/.pdfjam.conf
+Pear	pear	~/.pearrc
+Pentadactyl	pentadactyl	~/.pentadactyl	~/.pentadactylrc
+perf	perf	~/.debug
+Perl	perl	~/.cpan	~/.perl5	~/.perlcriticrc	~/.perltidyrc	~/.proverc
+pex	pex	~/.pex
+Phatch	phatch	~/.phatch
+Phoenix	phoenix	~/.phoenix.js
+Phoronix test suite	phoronixtestsuite	~/.phoronix-test-suite
+PHP	php	~/.php_history
+PhpStorm	phpstorm	~/.PhpStorm2016.1	~/.PhpStorm2016.2	~/.PhpStorm2016.3	~/.PhpStorm2017.1	~/.PhpStorm2017.2	~/.PhpStorm2017.3	~/.PhpStorm2018.1	~/.PhpStorm2018.2	~/.PhpStorm2018.3	~/.PhpStorm2019.1	~/.PhpStorm2019.2	~/.PhpStorm2019.3
+Pidgin	pidgin	~/.purple
+pinfo	pinfo	~/.pinforc
+pip	pip	~/.config/pip	~/.pip
+pkg	pkg	~/.pkg-cache
+platformio	platformio	~/.platformio
+PlayOnLinux	playonlinux	~/.PlayOnLinux
+pnpm	pnpm	~/.pnpm	~/.pnpm-state	~/.pnpm-store
+Podman	podman	~/.config/containers/podman-connections.json
+poetry	poetry	~/.config/pypoetry/config.toml
+pokemmo	pokemmo	~/.pokemmo
+polybar	polybar	~/.config/polybar	~/.polybar
+Portfolio Performance	portfolioperformance	~/.PortfolioPerformance
+PostgreSQL	pgsql|postgresql	~/.psqlrc
+postgresql	postgresql	~/.psql_history	~/.psqlrc
+Pow	pow	~/.powconfig	~/.powenv	~/.powrc
+Powerlevel10k	p10k|powerlevel10k	~/.p10k.zsh
+powerlevel10k	powerlevel10k	~/.p10k.zsh
+Powerline	powerline	~/.config/powerline
+Powerline Shell Prompt	bryanpowerlineshell|powerlineshellprompt	~/.config/powerline-shell/config.json
+ppsspp	ppsspp	~/.ppsspp
+Prezto	prezto	~/.zpreztorc
+procps-ng	procpsng	~/.toprc
+Profanity	profanity	~/.local/share/profanity
+proselint	proselint	~/.config/proselint	~/.proselintrc
+protonvpn-cli	protonvpncli	~/.pvpn-cli
+ProxyChains	proxychains	~/.proxychains
+Proxyman	proxyman	~/.proxyman	~/.proxyman-data
+PrusaSlicer	prusaslicer	~/.config/PrusaSlicer
+pry	pry	~/.pry_history	~/.pryrc
+psensor	psensor	~/.psensor
+PsySH	psysh	~/.config/psysh
+pulseaudio	pulseaudio	~/.esd_auth	~/.pulse-cookie
+pulumi	pulumi	~/.pulumi
+PyCharm	pycharm	~/.PyCharm2016.1	~/.PyCharm2016.2	~/.PyCharm2016.3	~/.PyCharm2017.1	~/.PyCharm2017.2	~/.PyCharm2017.3	~/.PyCharm40	~/.PyCharm50	~/.PyCharmCE2016.1	~/.PyCharmCE2016.2	~/.PyCharmCE2016.3	~/.PyCharmCE2017.1	~/.PyCharmCE2017.2	~/.PyCharmCE2017.3	~/.PyCharmCE2019.3
+pylint	pylint	~/.pylint.d	~/.pylintrc
+PyRadio	pyradio	~/.pyradio
+pytest	pytest	~/.pytest_cache
+python-poetry	pythonpoetry	~/.poetry
+python-setuptools	pythonsetuptools	~/.python-eggs
+python-tensorflow	pythontensorflow	~/.keras
+qmmp	qmmp	~/.qmmp
+qrcp	qrcp	~/.qrcp
+Qt Designer	qtdesigner	~/.designer
+quickemu	quickemu	~/.quickemu
+quilt	quilt	~/.quiltrc
+quodlibet	quodlibet	~/.quodlibet
+Qutebrowser	qutebrowser	~/.config/qutebrowser	~/.qutebrowser
+racket	racket	~/.racket	~/.racketrc
+radian	radian	~/.radian_history
+RadioTray	radiotray	~/.local/share/radiotray
+Rails	rails	~/.railsrc
+Ranger	ranger	~/.config/ranger
+Recoll	recoll	~/.recoll
+Red Hat telemetry	redhattelemetry	~/.redhat
+redis	redis	~/.rediscli_history	~/.redisclirc
+Redis Insight	redisinsight	~/.redisinsight-app	~/.redisinsight-preview	~/.redisinsight-v2
+rednotebook	rednotebook	~/.rednotebook
+Redshift	redshift	~/.config/redshift.conf
+Redshift Scheduler	redshiftscheduler	~/.config/redshift-scheduler
+remarkable	remarkable	~/.remarkable
+Ren'Py	renpy	~/.renpy
+renderdoc	renderdoc	~/.renderdoc
+repo	repo	~/.repoconfig
+reportbug	reportbug	~/.reportbugrc
+Rhythmbox	rhythmbox	~/.local/share/rhythmbox
+Rime	rime	~/.config/ibus/rimedefault.custom.yaml	~/.config/ibus/rimedefault.yaml	~/.config/ibus/rimeinstallation.yaml	~/.config/ibus/rimesquirrel.custom.yaml	~/.config/ibus/rimesquirrel.yaml	~/.config/ibus/rimesymbols.yaml	~/.config/ibus/rimeuser.yaml
+ripgrep	ripgrep	~/.ripgreprc
+rofi	rofi	~/.config/rofi	~/.rofi.pid
+roswell	roswell	~/.roswell
+rpm	rpm	~/.rpmmacros	~/.rpmrc
+rspec	rspec	~/.rspec
+RStudio	rstudio	~/.config/rstudio	~/.rstudio-desktop
+rTorrent	rtorrent	~/.rtorrent.rc
+rtx	rtx	~/.config/rtx	~/.default-gems	~/.default-go-packages	~/.default-mix-commands	~/.default-node-packages	~/.default-nodejs-packages	~/.default-npm-packages	~/.default-python-packages	~/.rtx.toml
+Rubocop	rubocop	~/.rubocop.yml
+Ruby	ruby	~/.aprc	~/.gemrc	~/.irbrc	~/.pryrc
+Ruby Version	rubyversion	~/.ruby-version
+Ruby Version Manager	rubyversionmanager|rvm	~/.rvmrc
+ruby-travis	rubytravis	~/.travis
+ruff	ruff	~/.ruff_cache
+runelite	runelite	~/.runelite
+rusherhack	rusherhack	~/.rusherhack
+rvm	rvm	~/.rvm
+sagemath	sagemath	~/.sage
+sandbox	sandbox	~/.sandboxrc
+SBCL	sbcl	~/.sbclrc
+SBT	sbt	~/.ivy2	~/.sbt	~/.sbtconfig
+scilab	scilab	~/.Scilab
+SciTE	scite	~/.SciTE.session	~/.SciTEUser.properties
+Screen	screen	~/.screen	~/.screenrc
+Screenlets	screenlets	~/.config/Screenlets
+scribus	scribus	~/.scribus
+scriptkit	scriptkit	~/.kenv	~/.kit
+scummvm	scummvm	~/.scummvm	~/.scummvmrc
+sdcv	sdcv	~/.sdcv_history	~/.stardict
+ShadowsocksX-NG	shadowsocksxng	~/.ShadowsocksX-NG
+shellcheck	shellcheck	~/.shellcheckrc
+Shotwell	shotwell	~/.shotwell
+SHSH Blobs	shshblobs	~/.shsh
+Shuttle	shuttle	~/.shuttle.json
+simplescreenrecorder	simplescreenrecorder	~/.ssr
+since	since	~/.since
+singularity	singularity	~/.singularity
+SketchyBar	sketchybar	~/.config/sketchybar
+skhd	skhd	~/.config/skhd	~/.skhdrc
+Skiko (Skia for Kotlin)	skikoskiaforkotlin	~/.skiko
+skrooge	skrooge	~/.skrooge
+Skype	skype	~/.Skype
+Slack	slack	~/.config/Slack
+Slate	slate	~/.slate	~/.slate.js
+slime	slime	~/.slime
+snes9x	snes9x	~/.snes9x
+SNI	sni	~/.sni
+solargraph	solargraph	~/.solargraph/cache
+sonarlint	sonarlint	~/.sonarlint
+Spacemacs	spacemacs	~/.spacemacs	~/.spacemacs.d
+SpaceVim	spacevim	~/.SpaceVim	~/.SpaceVim.d
+spamassassin	spamassassin	~/.spamassassin
+Spectrwm	spectrwm	~/.spectrwm.conf
+spotdl	spotdl	~/.spotdl
+Sqitch	sqitch	~/.sqitch
+sqlite	sqlite	~/.sqlite_history	~/.sqliterc
+stack	stack	~/.stack
+stalonetray	stalonetray	~/.stalonetrayrc
+Starship	starship	~/.config/starship.toml
+Stellarium	stellarium	~/.stellarium
+streamlink	streamlink	~/.livestreamerrc
+streamlit	streamlit	~/.streamlit
+stremio	stremio	~/.stremio-server
+sts4	sts4	~/.sts4
+Sublime Text	sublimetext	~/.config/sublime-text
+Sublime Text 2	sublimetext2	~/.config/sublime-text-2
+Sublime Text 3	sublimetext3	~/.config/sublime-text-3
+Subversion	subversion	~/.subversion
+surf	surf	~/.surf
+surfraw	surfraw	~/.surfraw.bookmarks	~/.surfraw.conf
+Surge	surge	~/.surge.conf
+sway	sway	~/.sway
+Swaywm	swaywm	~/.config/sway
+Sweet Home 3D	sweethome3d	~/.eteks/sweethome3d
+Swift Package Manager	swiftpackagemanager	~/.swiftpm
+SwitchHosts	switchhosts	~/.SwitchHosts
+t-engine	tengine	~/.t-engine
+talos	talos	~/.talos
+Taskwarrior	taskwarrior	~/.task	~/.taskrc
+Teamocil	teamocil	~/.teamocil
+Technic Launcher	techniclauncher	~/.technic
+teeworlds	teeworlds	~/.teeworlds
+telegram-cli	telegramcli	~/.telegram-cli
+Terminator	terminator	~/.config/terminator
+Terraform	terraform	~/.terraformrc
+texinfo	texinfo	~/.infokey
+texmacs	texmacs	~/.TeXmacs
+texmf	texmf	~/.texlive/texmf-config	~/.texlive/texmf-var	~/.texmf
+TextMate	textmate	~/.tm_properties
+The Battle for Wesnoth	thebattleforwesnoth|wesnoth	~/.local/share/wesnoth	~/.wesnoth1.6	~/.wesnoth1.8
+thunderbird	thunderbird	~/.thunderbird
+Thunderbird	thunderbird|thunderbirdbin	~/.cache/thunderbird	~/.config/mozilla/thunderbird	~/.config/thunderbird	~/.thunderbird
+Tig	tig	~/.config/tig	~/.tig_history	~/.tigrc
+tigervnc	tigervnc	~/.vesta	~/.vnc
+tint2	tint2	~/.config/tint2
+TinyFugue	tinyfugue	~/.tfrc
+tiptop	tiptop	~/.tiptoprc
+tlauncher	tlauncher	~/.tlauncher
+tldr	tldr	~/.tldr	~/.tldrc
+Tmux	tmux	~/.config/tmux	~/.tmux	~/.tmux.conf
+Tmuxinator	tmuxinator	~/.config/tmuxinator	~/.tmuxinator
+tmuxp	tmuxp	~/.tmuxp
+Todo.txt CLI	todotxtcli	~/.todo.cfg	~/.todo/config	~/.todo/done.txt	~/.todo/report.txt	~/.todo/todo.txt
+Topgrade	topgrade	~/.config/topgrade	~/.config/topgrade.d	~/.config/topgrade.toml
+Transmission	transmission	~/.config/transmission	~/.config/transmission-daemon	~/.transmission
+Transmission	transmission|transmissiondaemon|transmissiongtk|transmissionqt	~/.config/transmission
+Tremulous	tremulous	~/.tremulous
+triton	triton	~/.triton
+Trizen	trizen	~/.config/trizen
+ts-node	tsnode	~/.ts_node_repl_history
+ts3client	ts3client	~/.ts3client
+tuist	tuist	~/.tuist
+tvnamer	tvnamer	~/.tvnamer.json
+Typora	typora	~/.config/Typora
+uim	uim	~/.uim.d
+Ulauncher	ulauncher	~/.config/ulauncher
+uncrustify	uncrustify	~/.uncrustify.cfg
+unison	unison	~/.unison
+units	units	~/.units_history
+urlview	urlview	~/.urlview
+urxvtd	urxvtd	~/.urxvt
+usql	usql	~/.usql_history	~/.usqlrc
+utop	utop	~/.utop-history	~/.utoprc
+Vagrant	vagrant	~/.vagrant.d
+vale	vale	~/.vale.ini
+Verdaccio	verdaccio	~/.config/verdaccio
+Viber	viber	~/.ViberPC
+Vim	vim	~/.gvimrc	~/.gvimrc.after	~/.gvimrc.before	~/.vim	~/.viminfo	~/.vimrc	~/.vimrc.after	~/.vimrc.before
+Vimperator	vimperator	~/.vimperator	~/.vimperatorrc
+vint	vint	~/.vintrc	~/.vintrc.yaml	~/.vintrc.yml
+Virt-Manager	virtmanager	~/.virt-manager
+virtualbox	virtualbox	~/.VirtualBox
+virtualenv	virtualenv	~/.virtualenvs
+vis	vis	~/.vis
+visidata	visidata	~/.visidata	~/.visidatarc
+visual studio code	visualstudiocode	~/.vscode	~/.vscode-insiders	~/.vscode-oss	~/.vscode-server
+Visual Studio Code	visualstudiocode|vscode	~/.config/Code/User/keybindings.json	~/.config/Code/User/settings.json	~/.config/Code/User/snippets
+Visual Studio Code and forks	antigravity|code|codium|cursor|devin|devindesktop|devindesktopnext|devinnext|visualstudiocodeandforks|vscode|vscodium|windsurf|windsurfnext	~/.config/Antigravity	~/.config/Code	~/.config/Cursor	~/.config/Devin	~/.config/Devin - Next	~/.config/VSCodium	~/.config/Windsurf	~/.config/Windsurf - Next
+Visual Studio Code Insiders	visualstudiocodeinsiders|vscodeinsiders	~/.config/Code - Insiders/User/keybindings.json	~/.config/Code - Insiders/User/settings.json	~/.config/Code - Insiders/User/snippets
+Visual Studio Code Open Source Edition	visualstudiocodeopensourceedition|vscodeoss	~/.config/Code - OSS/User/keybindings.json	~/.config/Code - OSS/User/settings.json	~/.config/Code - OSS/User/snippets
+vital	vital	~/.vital
+Vivaldi	vivaldi	~/.cache/vivaldi	~/.config/vivaldi
+VLC media player	vlc|vlcmediaplayer	~/.cache/vlc	~/.config/vlc
+vmware	vmware	~/.vmware
+volta	volta	~/.volta
+VSCodium	vscodium	~/.config/VSCodium
+vue	vue	~/.vuerc
+w3m	w3m	~/.w3m
+Wakatime	wakatime	~/.wakatime.cfg	~/.wakatime.data	~/.wakatime.db	~/.wakatime.log
+Warp	warp	~/.warp
+Warzone2100	warzone2100	~/.warzone2100*
+Waterfox	waterfox	~/.waterfox
+Waterfox	waterfox|waterfoxbin	~/.cache/waterfox	~/.waterfox
+wavemon	wavemon	~/.wavemonrc
+waybar	waybar	~/.config/waybar
+weasis	weasis	~/.weasis
+weechat	weechat	~/.weechat
+wego	wego	~/.wegorc
+WezTerm	wezterm	~/.config/wezterm	~/.wezterm.lua
+Wget	wget	~/.wget-hsts
+when	when	~/.when
+Windsurf	windsurf	~/.config/Windsurf
+WINE	wine	~/.config/menus/applications-merged/wine*	~/.local/share/applications/wine	~/.local/share/desktop-directories/wine*
+winetricks	winetricks	~/.wine/drive_c/winetrickstmp	~/.winetrickscache
+wireshark	wireshark	~/.wireshark
+Wireshark 2	wireshark|wireshark2	~/.config/wireshark
+wordgrinder	wordgrinder	~/.wordgrinder.settings
+Workrave	workrave	~/.workrave
+WP-CLI	wpcli	~/.wp-cli
+wpa_cli	wpacli	~/.wpa_cli_history
+wpscan	wpscan	~/.wpscan
+wrkflw	wrkflw	~/.wrkflw
+X-Moto	xmoto	~/.xmoto
+x2goclient	x2goclient	~/.x2goclient
+x3270	x3270	~/.c3270pro	~/.x3270connect	~/.x3270pro
+xbindkeys	xbindkeys	~/.xbindkeysrc
+XChat	xchat	~/.xchat2
+xcompose	xcompose	~/.compose-cache
+XEmacs	xemacs	~/.xemacs
+Xine	xine	~/.xine
+xmake	xmake	~/.xmake
+xmobar	xmobar	~/.xmobarrc
+xmonad	xmonad	~/.xmonad
+Xonsh	xonsh	~/.config/xonsh	~/.oh-my-xonsh	~/.xonshrc
+xournal++	xournal	~/.xournalpp
+xpdf	xpdf	~/.xpdfrc
+xsane	xsane	~/.sane
+xscreensaver	xscreensaver	~/.xscreensaver
+xsel	xsel	~/.xsel.log
+xsettingsd	xsettingsd	~/.xsettingsd
+yabai	yabai	~/.config/yabai	~/.yabairc
+yard	yard	~/.yard
+yarn	yarn	~/.yarn-config	~/.yarncache	~/.yarnrc
+yazi	yazi	~/.config/yazi
+youtube-dl	youtubedl	~/.config/youtube-dl	~/.config/yt-dlp/config
+Zabbix CLI	zabbixcli	~/.zabbix-cli
+ZAP Proxy	zapproxy	~/.ZAP
+zathura	zathura	~/.config/zathura
+Zed	zed	~/.config/zed
+Zeitgeist	zeitgeist	~/.local/share/zeitgeist
+Zen	zen|zenbin|zenbrowser	~/.cache/zen	~/.zen
+zen browser	zenbrowser	~/.zen
+zlua	zlua	~/.zlua
+zoom	zoom	~/.zoom
+Zoom	zoom|zoomus	~/.cache/zoom	~/.zoom
+zotero	zotero	~/.zotero
+zplug	zplug	~/.zplug
+zsh	zsh	~/.zcompcache	~/.zcompdump*
+zsh-evalcache	zshevalcache	~/.zsh-evalcache

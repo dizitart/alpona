@@ -1,0 +1,169 @@
+title: Alpona manual
+about: How to install and use Alpona: disk map, Smart Scan, duplicates, uninstalling apps, leftovers, terminal commands and safety rules.
+
+<article class="page with-contents">
+<nav class="contents" aria-label="Contents of the manual"><ul>{contents}</ul></nav>
+<div>
+<h1>Manual</h1>
+<p class="intro">This manual covers Alpona {version} on macOS, Linux and Windows. Where the systems differ, it says so.</p>
+
+<h2 id="install">Install</h2>
+<h3 id="install-mac">macOS</h3>
+<ol>
+<li>Open the <code>.dmg</code> file and drag Alpona to Applications.</li>
+<li>Open it. If macOS says it cannot check the app, go to System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
+<li>To see every folder, open Privacy &amp; Security, then Full Disk Access, and turn on Alpona. Without it, macOS hides Mail, Safari, the Trash and other private folders, and the map counts them as hidden space.</li>
+</ol>
+<h3 id="install-linux">Linux</h3>
+<p>Ubuntu, Debian and their relatives:</p>
+<pre><code>sudo apt install ./alpona_{version}_amd64.deb</code></pre>
+<p>Fedora:</p>
+<pre><code>sudo dnf install ./alpona-{version}-1.x86_64.rpm</code></pre>
+<p>On an Arm computer the names end in <code>arm64.deb</code> and <code>aarch64.rpm</code>. For other systems, unpack the <code>.tar.gz</code> and copy its <code>usr</code> folder over yours. Alpona needs a Vulkan driver; the packages bring Mesa’s.</p>
+<h3 id="install-windows">Windows</h3>
+<p>Run the <code>-setup.exe</code>. It installs for your account and needs no administrator. If Windows shows a SmartScreen warning, choose More info, then Run anyway. The <code>.zip</code> version runs from any folder.</p>
+
+<h2 id="dry-run">Dry run</h2>
+<p>The switch at the bottom left decides whether Alpona may change anything. It is <b>on</b> when you first open the app.</p>
+<ul>
+<li><b>On:</b> cleanups, uninstalls, startup switches and maintenance tasks only say what they would do. Every check still runs, so the answer is the same one you would get for real.</li>
+<li><b>Off:</b> changes are real. You still see a review before anything is removed.</li>
+</ul>
+<p>Alpona remembers the switch the next time you open it.</p>
+
+<h2 id="review">Review and remove</h2>
+<img class="shot" src="/img/review.webp" width="1600" height="1058" alt="The review window with paths, reasons and sizes." loading="lazy">
+<p>Tick items on any page. A bar at the bottom shows how many you chose and how big they are. Press <b>Review</b> to see the full list.</p>
+<p>For each item the review shows its path, why it is there, where it goes and how much space that frees. The size is the space you really get back: a file that shares its data with a copy frees nothing on its own, and Alpona says so.</p>
+<ul>
+<li>Items go to the Trash (the Recycle Bin on Windows). The space is free once you empty it.</li>
+<li><b>Delete permanently instead</b> skips the Trash for this one cleanup. That cannot be undone.</li>
+<li><b>Save list</b> writes the review to a file.</li>
+</ul>
+<p>Just before removing an item, Alpona checks that it is still the one you saw. If a file was changed or replaced in the meantime, it is skipped and the result says why.</p>
+
+<h2 id="map">Disk map</h2>
+<img class="shot" src="/img/map.webp" width="1600" height="1058" alt="The disk map with coloured rings and a list." loading="lazy">
+<p>Pick a disk or a folder and scan it. Scanning only reads. The centre is the folder you are in, the first ring holds its folders, and each ring outward is one level deeper. The wider a slice, the more space it takes.</p>
+<ul>
+<li>Point at a slice to see its name and size. Click it to go in, and click the centre to go back up.</li>
+<li>The list on the right shows the same items, largest first. Search looks through the whole scan.</li>
+<li>Drag items to the bar at the bottom, or tick them, to collect them.</li>
+</ul>
+<h3 id="hidden-space">Hidden space</h3>
+<p>This is space that is used although no folder Alpona could read accounts for it: system volumes, snapshots, swap, or folders you have no permission for. <b>Look inside</b> explains what is known about it. Some folders can be measured with an administrator’s password.</p>
+
+<h2 id="smart-scan">Smart Scan</h2>
+<img class="shot" src="/img/smart-scan.webp" width="1600" height="1058" alt="Smart Scan results grouped by kind, with a level beside each." loading="lazy">
+<p>Smart Scan looks in the places where files pile up: browser and app caches, logs, developer tools, old installers and downloads, device backups and the Trash. Each find has a level:</p>
+<dl>
+<dt>Safe</dt><dd>Its app makes it again when needed. Ticked for you.</dd>
+<dt>Review</dt><dd>Usually fine to remove, with a cost such as a slower next start. Not ticked.</dd>
+<dt>Careful</dt><dd>Cannot be made again, or is personal: backups, browser history, downloaded AI models. Not ticked.</dd>
+</dl>
+<p>If an app is running, its cache cannot be ticked and the line asks you to quit the app first.</p>
+
+<h2 id="large">Large and old files</h2>
+<p>Lists the biggest files in your home folder by when you last opened or changed them. System files are left out.</p>
+
+<h2 id="duplicates">Duplicates</h2>
+<p>Finds files of 1 MB or more in your home folder with exactly the same content. Names do not matter; Alpona compares the data. At least one copy of each file always stays, even if you tick them all. Copies that share their data on disk are marked, because removing them frees nothing.</p>
+
+<h2 id="apps">Apps</h2>
+<img class="shot" src="/img/apps-linux.webp" width="1213" height="768" alt="The Apps page on Ubuntu." loading="lazy">
+<p>Choose an app to see its files.</p>
+<div class="scroll"><table>
+<thead><tr><th>System</th><th>How the app itself is removed</th></tr></thead>
+<tbody>
+<tr><td>macOS</td><td>The app and its data go through the same review as any file. Untick the app to reset it instead. Apple’s own apps are not listed.</td></tr>
+<tr><td>Linux</td><td>By the package manager that installed it: apt, dnf, zypper, pacman, Flatpak or Snap. You see which packages would go before you confirm, and your system asks for the password.</td></tr>
+<tr><td>Windows</td><td>By the app’s own uninstaller, the same one that Settings starts.</td></tr>
+</tbody></table></div>
+<p>After the uninstall the same page lists what is still there.</p>
+<h3 id="leftovers">How leftovers are found</h3>
+<p>Alpona combines three ways:</p>
+<ol>
+<li><b>By identity.</b> A folder that carries the app’s own ID surely belongs to it, for example <code>com.example.app</code> on a Mac or <code>~/.var/app/…</code> for a Flatpak.</li>
+<li><b>From the table of known files.</b> The table lists where {apps} apps keep their files. It is built from Homebrew’s uninstall steps, Winapp2, BleachBit, Mackup and xdg-ninja, and shipped inside the app. Folders that several apps share are left out of it, and so are keys, password stores and wallets.</li>
+<li><b>By name.</b> A folder with the same name as the app. This can be wrong, so it is marked “check first”.</li>
+</ol>
+<p>It also looks for temporary files with the app’s name, crash reports, and startup entries. If another installed app uses a file, the file is not listed.</p>
+<h3 id="gone">Leftovers of removed apps</h3>
+<p>The first entry in the list covers apps that are no longer installed. This is always a guess: a program you keep on another disk may look as if it were gone. Nothing here is ticked for you, and on Linux and Windows only files untouched for half a year are listed.</p>
+
+<h2 id="startup">Startup items</h2>
+<p>Shows programs that start by themselves. Turning one off takes effect at the next login. The entry stays, so you can turn it on again here. Items that run for all users are shown, but you change those in your system’s settings.</p>
+
+<h2 id="maintenance">Maintenance</h2>
+<p>These are tools that come with your system or with apps you installed. Run one when you have the problem it describes. None of them needs running regularly.</p>
+<h3 id="purgeable">Purgeable and hidden space on a Mac</h3>
+<p>macOS keeps caches, old snapshots and files it can download again until space runs short. Alpona shows how much that is and can ask macOS to free it now. macOS chooses the files itself, so there is no list to review; you are asked first.</p>
+
+<h2 id="history">History</h2>
+<p>Lists what Alpona removed. <b>Put back</b> returns an item from the Trash to where it was, as long as you have not emptied the Trash.</p>
+
+<h2 id="protected">What Alpona never removes</h2>
+<p>These rules are built into the program. No setting and no tick can override them.</p>
+<ul>
+<li>System folders of macOS, Linux and Windows.</li>
+<li>Whole disks, home folders and your main folders themselves, such as Documents, Desktop or Pictures. You can remove items inside them.</li>
+<li>Keychains, SSH and GPG keys, password stores and cloud credentials.</li>
+<li>The last copy in a set of duplicates.</li>
+<li>Its own data folder.</li>
+</ul>
+<p>Links are removed as links; what they point to stays.</p>
+<h3 id="administrator">Items that need an administrator</h3>
+<p>Alpona runs with your own rights. If you choose something that belongs to the system, your system asks for a password once for that cleanup, and Alpona checks every item again before touching it.</p>
+
+<h2 id="keys">Keyboard</h2>
+<div class="scroll"><table>
+<thead><tr><th>Key</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><kbd>⌘ 1</kbd> to <kbd>⌘ 8</kbd></td><td>Open a page</td></tr>
+<tr><td><kbd>Tab</kbd>, <kbd>Shift Tab</kbd></td><td>Next or previous control</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Move through the list beside the map</td></tr>
+<tr><td><kbd>Enter</kbd> or <kbd>→</kbd></td><td>Go into a folder</td></tr>
+<tr><td><kbd>Backspace</kbd> or <kbd>←</kbd></td><td>Go back up</td></tr>
+<tr><td><kbd>Space</kbd></td><td>Tick or untick</td></tr>
+<tr><td><kbd>⌘ Y</kbd></td><td>Look at the file</td></tr>
+<tr><td><kbd>⌘ F</kbd></td><td>Search the map</td></tr>
+<tr><td><kbd>⌘ R</kbd></td><td>Review what you chose</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Close a window or clear the search</td></tr>
+<tr><td><kbd>⌘ Q</kbd></td><td>Quit</td></tr>
+</tbody></table></div>
+<p>On Linux and Windows, press <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. If your system is set to reduce motion, Alpona stops its animations.</p>
+
+<h2 id="terminal">Terminal</h2>
+<p>The same program works without a window. On a Mac it is at <code>/Applications/Alpona.app/Contents/MacOS/alpona</code>.</p>
+<pre><code>alpona scan ~/Movies          # sizes of a folder; add --json for scripts
+alpona junk                   # what the cleanup rules find
+alpona leftovers              # files of apps that are gone
+alpona space                  # purgeable and hidden space (Mac)
+alpona clean ~/old --save plan.json
+                              # dry run: shows and saves a plan, changes nothing
+alpona clean --execute plan.json
+                              # carries out that plan</code></pre>
+<p><code>clean</code> removes nothing unless you use <code>--execute</code> with a plan that you saved. Items that changed since then are skipped. Add <code>--permanent</code> when making the plan to skip the Trash.</p>
+
+<h2 id="problems">If something goes wrong</h2>
+<h3 id="problem-less">The map shows less than the disk says is used</h3>
+<p>Some folders cannot be read. On a Mac, turn on Full Disk Access. The rest is listed under Hidden space.</p>
+<h3 id="problem-space">Free space did not grow after a cleanup</h3>
+<p>Empty the Trash. On a Mac, snapshots can hold on to deleted files for up to a day; see <a href="#purgeable">purgeable space</a>.</p>
+<h3 id="problem-window">The window stays black or does not open on Linux</h3>
+<p>Alpona needs a working Vulkan driver. Update Mesa; version 22.3, as in Debian 12, is known to stay black without a graphics card.</p>
+<h3 id="problem-report">Report a problem</h3>
+<p>Please <a href="https://github.com/dizitart/alpona/issues">open an issue</a> with your system, the version from <code>alpona --version</code> and what you did. Leave out private file names. Report security problems <a href="https://github.com/dizitart/alpona/security/advisories/new">privately</a>.</p>
+
+<h2 id="build">Build it yourself</h2>
+<p>You need Rust 1.100 or later. The <a href="https://github.com/dizitart/alpona#build-it-yourself">README</a> lists what else each system needs.</p>
+<pre><code>git clone https://github.com/dizitart/alpona
+cd alpona
+packaging/mac.sh         # macOS: target/Alpona.app
+packaging/linux.sh       # Linux: target/dist
+packaging\windows.ps1    # Windows: target\dist</code></pre>
+
+<h2 id="remove">Remove Alpona</h2>
+<p>Remove it like any other app. Its data stays in <code>~/Library/Application Support/Alpona</code> on a Mac, <code>~/.local/share/alpona</code> on Linux and <code>%LOCALAPPDATA%\Alpona</code> on Windows; delete that folder too if you want no trace.</p>
+</div>
+</article>

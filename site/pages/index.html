@@ -1,0 +1,64 @@
+title: Alpona, a disk map and cleaner for macOS, Linux and Windows
+about: See what fills your disk, preview exactly what a cleanup would remove, then clean it. Free software for macOS, Linux and Windows.
+
+<section class="floor">
+  <div>
+    <h1>See what fills your disk. Sweep out what you choose.</h1>
+    <p>Alpona draws your whole disk as one picture, shows every file a cleanup would take, and changes nothing until you say so.</p>
+    <div class="go"><a class="button" href="/download/">Download Alpona</a> <a href="/manual/">Read the manual</a></div>
+  </div>
+  {alpona}
+</section>
+
+<figure class="lead">
+  <img class="shot" src="/img/map.webp" width="1600" height="1058" alt="The disk map: coloured rings for Movies, Library, Pictures and other folders, with a list of the same folders and their sizes beside it.">
+  <figcaption>Each ring is one level deeper into your folders. A wide slice is a big folder. Click one to go in.</figcaption>
+</figure>
+
+<section class="part">
+  <div class="beside">
+    <div>
+      <h2>Nothing goes before you have seen it</h2>
+      <p>Alpona starts with Dry run switched on. While it is on, the app cannot delete anything, so you can look around freely.</p>
+      <ol class="steps">
+        <li><b>Choose</b> Tick items on the map, in Smart Scan or in a list.</li>
+        <li><b>Review</b> Read every path, why it is there and how much space it frees.</li>
+        <li><b>Remove</b> Switch Dry run off and confirm. Items go to the Trash, and History can put them back.</li>
+      </ol>
+    </div>
+    <img class="shot" src="/img/review.webp" width="1600" height="1058" alt="The review: seven items with their paths, reasons and sizes, and the button Run the dry run." loading="lazy">
+  </div>
+</section>
+
+<section class="part mist">
+  <h2>What it does</h2>
+  <dl class="does">
+    <div><dt><a href="/manual/#map">Disk map</a></dt><dd>Your disk as rings, with search, a list beside it, and the space that no folder explains.</dd></div>
+    <div><dt><a href="/manual/#smart-scan">Smart Scan</a></dt><dd>Finds caches, logs, old installers and build files, and says which ones apps rebuild by themselves.</dd></div>
+    <div><dt><a href="/manual/#large">Large and old files</a></dt><dd>Your biggest files, by when you last opened or changed them.</dd></div>
+    <div><dt><a href="/manual/#duplicates">Duplicates</a></dt><dd>Files with exactly the same content. One copy always stays.</dd></div>
+    <div><dt><a href="/manual/#apps">Apps</a></dt><dd>Uninstalls an app the way your system does it, then lists what it left behind.</dd></div>
+    <div><dt><a href="/manual/#startup">Startup items</a></dt><dd>Programs that start by themselves, each with a switch.</dd></div>
+    <div><dt><a href="/manual/#maintenance">Maintenance</a></dt><dd>Your system’s own repair tools, with a plain note on when each one helps.</dd></div>
+    <div><dt><a href="/manual/#history">History</a></dt><dd>Everything Alpona removed, and a way back for what is still in the Trash.</dd></div>
+  </dl>
+</section>
+
+<section class="part">
+  <div class="beside">
+    <div>
+      <h2>It knows where {apps} apps leave their files</h2>
+      <p>Deleting an app rarely deletes its settings, caches and helpers. Alpona carries a table of known files, built from five public lists that people have kept up for years: {apps_macos} entries for macOS, {apps_windows} for Windows and {apps_linux} for Linux.</p>
+      <p>It looks for apps that are already gone, too. Everything it finds that way is a suggestion, and none of it is ticked for you.</p>
+      <p><a href="/manual/#leftovers">How leftovers are found</a></p>
+    </div>
+    <img class="shot" src="/img/apps-linux.webp" width="1213" height="768" alt="The Apps page on Ubuntu: a list of installed apps with sizes, and the data folder of Firefox beside it." loading="lazy">
+  </div>
+</section>
+
+<section class="part deep">
+  <h2>Small, fast and offline</h2>
+  <p>Alpona is a single native program written in Rust, under 15 MB, with no web page inside it and nothing left running after you quit. It never connects to the internet: no account, no statistics, no updates behind your back.</p>
+  <p>The name is Bengali. An alpona is a pattern of white rice paste, painted ring by ring on a floor that has just been swept.</p>
+  <p>Version {version} is an early release. Keep Dry run on until you trust it, and <a href="/download/#tested">see what has been tested</a>.</p>
+</section>

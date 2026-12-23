@@ -1,41 +1,111 @@
+<div align="center">
+<img src="packaging/icon.svg" width="112" alt="">
+
 # Alpona
 
-See where your disk space went, preview exactly what a cleanup would remove, then clean it. A fast native app in Rust for macOS, Linux and Windows.
+**See what fills your disk. Sweep out what you choose.**
 
-**Status: early version (0.1.0).** On macOS it has had automated tests and dry runs on one Mac, not daily use. The Linux version was tested in containers, not on a real desktop. The Windows version has never run on real Windows; do not use it on files you need. See [PLAN.md](PLAN.md) for what is and is not verified.
+A disk map and cleaner for macOS, Linux and Windows. Native, offline, free software.
+
+[Website](https://alpona.dizitart.com) &nbsp; [Manual](https://alpona.dizitart.com/manual/) &nbsp; [Download](https://github.com/dizitart/alpona/releases) &nbsp; [Report a problem](https://github.com/dizitart/alpona/issues)
+
+[![Build](https://github.com/dizitart/alpona/actions/workflows/build.yml/badge.svg)](https://github.com/dizitart/alpona/actions/workflows/build.yml) [![Licence: GPL v3 or later](https://img.shields.io/badge/licence-GPL--3.0--or--later-5a2fc4)](LICENSE)
+</div>
+
+![The disk map: coloured rings of folders beside a list with sizes](site/static/img/map.webp)
+
+> [!IMPORTANT]
+> Alpona 0.1.0 is an early release. **Dry run is on when you first open it, and nothing can be removed while it is on.** Keep a backup, and look at what it proposes on your computer before you switch it off. [What has been tested](#what-has-been-tested) says how far to trust it.
 
 ## What it does
-- Ring map of a disk or folder, with search and a collector
-- Smart Scan for caches, logs, old installers and developer files
-- Large and old files, exact duplicates, startup items, maintenance
-- App uninstaller that then lists what the app left behind, and what earlier apps left
-- **Dry run is on by default.** While it is on, cleanups, startup switches and maintenance tasks change nothing. Real cleanups use the Trash unless you choose otherwise.
 
-## Build on macOS
-Needs Rust 1.100 or later and Xcode's command line tools.
+| | |
+|---|---|
+| **Disk map** | A whole disk or one folder as rings, with search and a list. Shows the space that no folder accounts for, too. |
+| **Smart Scan** | Caches, logs, old installers, build files, device backups. Each find is marked Safe, Review or Careful, and only Safe ones are ticked. |
+| **Large and old files** | The biggest files in your home folder, by when you last used them. |
+| **Duplicates** | Files with exactly the same content. One copy always stays. |
+| **Apps** | Uninstalls an app the way your system does it, then lists what it left. Also finds what earlier apps left behind. |
+| **Startup items** | Programs that start by themselves, each with a switch. |
+| **Maintenance** | Your system's own repair tools, and on a Mac purgeable and hidden space. |
+| **History** | What was removed, with a way back while it is still in the Trash. |
+
+<p>
+<img src="site/static/img/smart-scan.webp" width="49%" alt="Smart Scan results grouped by kind">
+<img src="site/static/img/review.webp" width="49%" alt="The review with every path, reason and size">
+</p>
+
+## How it protects your files
+
+- You see every path before anything happens, and the same checks run in a dry run and for real.
+- Items go to the Trash unless you choose otherwise for that one cleanup.
+- Just before removal, each item is compared with what you saw. Anything that changed is skipped.
+- System folders, home folders, your main folders themselves, keys and password stores are refused, whatever is ticked.
+- One module, [`core::clean`](crates/core/src/clean.rs), is the only code that may remove or move files.
+- It makes no network connections and collects nothing.
+
+## Install
+
+Take the file for your system from [Releases](https://github.com/dizitart/alpona/releases). All of them come for Intel or AMD and for Arm.
+
+| System | File |
+|---|---|
+| macOS 13 or later | `.dmg` (one file for both kinds of Mac) |
+| Windows | `-setup.exe`, or `.zip` without installation |
+| Ubuntu, Debian | `sudo apt install ./alpona_….deb` |
+| Fedora | `sudo dnf install ./alpona-….rpm` |
+| Other Linux | `.tar.gz` |
+
+The files are not signed with an Apple or Microsoft certificate yet, so both systems show a warning the first time. The [manual](https://alpona.dizitart.com/manual/#install) shows what to do. On a Mac, turn on Alpona under System Settings, Privacy & Security, Full Disk Access to see every folder.
+
+## In a terminal
 
 ```sh
-packaging/mac.sh
+alpona scan ~/Movies                    # sizes of a folder; --json for scripts
+alpona junk                             # what the cleanup rules find
+alpona leftovers                        # files of apps that are gone
+alpona clean ~/old --save plan.json     # dry run: writes a plan, changes nothing
+alpona clean --execute plan.json        # carries out that plan
 ```
 
-This makes `target/Alpona.app`; drag it to Applications. To see every folder, turn on Alpona in System Settings > Privacy & Security > Full Disk Access.
+## How it finds what an app left behind
 
-## Build on Linux
-Needs Rust 1.100 or later, clang, cmake, pkg-config and the development packages of xkbcommon-x11, wayland, fontconfig, freetype and xcb ([ci.yml](.github/workflows/ci.yml) has the Ubuntu names).
+1. **Identity:** folders that carry the app's own ID, such as its bundle ID on a Mac.
+2. **Known files:** [`rules/known`](rules/known) lists where several thousand apps keep their files. [`tools/known.py`](tools/known.py) builds it from Homebrew, Winapp2, BleachBit, Mackup and xdg-ninja, and leaves out shared folders, system files, keys and wallets. A workflow proposes a refresh every month.
+3. **Name:** folders named like the app. These are marked "check first".
 
-```sh
-packaging/linux.sh
-```
+Leftovers of apps that are already gone are always a guess, so none of them is ticked for you.
 
-This makes a `.tar.gz`, and a `.deb` and `.rpm` where their tools exist, in `target/linux`. The app needs a working Vulkan driver.
+## What has been tested
 
-## Build on Windows
-Needs Rust 1.100 or later and Visual Studio's C++ tools with the Windows SDK. `packaging\windows.ps1` makes a `.zip` in `target\windows`.
+| System | State |
+|---|---|
+| macOS on Apple silicon | All automatic tests, whole-disk scans, dry runs on a real Mac |
+| macOS on Intel | Built, not run on a real Intel Mac |
+| Ubuntu 26.04 on Arm | All automatic tests; used on the desktop: whole-disk scan, removing leftovers, putting them back |
+| Debian 13, Fedora | Packages install and the window opens (in containers) |
+| Windows | Automatic tests; use on a real desktop is being checked |
 
-## Terminal
-The same program works in a terminal: `alpona --help`.
+Not yet tried on a real computer: removing items that need an administrator, switching startup items, most maintenance tasks, and screen readers. [PLAN.md](PLAN.md) has the details.
 
-Alpona is the Bengali art of painting ringed patterns on a freshly cleaned floor.
+## Build it yourself
 
-## Licence
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+You need [Rust](https://rustup.rs) 1.100 or later.
+
+| System | Also needed | Command | Result |
+|---|---|---|---|
+| macOS | Xcode with the Metal toolchain | `packaging/mac.sh` | `target/Alpona.app` |
+| Linux | clang, cmake, pkg-config and the libraries in [build.yml](.github/workflows/build.yml) | `packaging/linux.sh` | `target/dist` |
+| Windows | Visual Studio C++ tools, Windows SDK; Inno Setup 6 for the installer | `packaging\windows.ps1` | `target\dist` |
+
+While working on it: `cargo run -p alpona`, `cargo test --workspace`. The website is in [`site`](site): `python3 site/build.py`.
+
+## Take part
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the code and the rules for changes that touch deletion. Report security problems [privately](SECURITY.md). To talk first, join the [Dizitart Discord](https://discord.dizitart.com).
+
+## Name and licence
+
+An alpona is a Bengali pattern of white rice paste, painted ring by ring on a floor that has just been swept.
+
+Alpona is free software under the [GNU General Public License, version 3 or later](LICENSE). The known-files table comes from other open projects; [its README](rules/known/README.md) names them and their licences.

@@ -200,11 +200,11 @@ pub fn installed(home: &Path) -> Vec<App> {
                     run: words(&["/usr/bin/snap", "remove", "--purge", &id]),
                 };
                 let info = out("/usr/bin/snap", &["list", &id]).unwrap_or_default();
-                let version = info
-                    .lines()
-                    .nth(1)
-                    .and_then(|l| l.split_whitespace().nth(1));
-                (id, version.unwrap_or("").to_owned(), 0, r)
+                let mut row = info.lines().nth(1).unwrap_or("").split_whitespace().skip(1);
+                let (version, revision) = (row.next().unwrap_or(""), row.next().unwrap_or(""));
+                let file = format!("/var/lib/snapd/snaps/{id}_{revision}.snap");
+                let size = std::fs::metadata(file).map_or(0, |m| m.len());
+                (id, version.to_owned(), size, r)
             } else {
                 package(&path)?
             };
@@ -247,12 +247,12 @@ fn size_of(s: &str) -> u64 {
     (n * unit) as u64
 }
 
-/// The app's icon as PNG.
+/// The app's icon, as PNG or SVG.
 pub fn icon(launcher: &Path) -> Option<Vec<u8>> {
     let text = std::fs::read_to_string(launcher).ok()?;
     let name = *entry(&text).get("Icon")?;
     if name.starts_with('/') {
-        return if name.ends_with(".png") {
+        return if name.ends_with(".png") || name.ends_with(".svg") {
             std::fs::read(name).ok()
         } else {
             None
@@ -269,7 +269,11 @@ pub fn icon(launcher: &Path) -> Option<Vec<u8>> {
             ["128x128", "256x256", "64x64", "512x512", "48x48"]
                 .map(|s| r.join(format!("icons/hicolor/{s}/apps/{name}.png")))
                 .into_iter()
-                .chain([r.join(format!("pixmaps/{name}.png"))])
+                .chain([
+                    r.join(format!("icons/hicolor/scalable/apps/{name}.svg")),
+                    r.join(format!("pixmaps/{name}.png")),
+                    r.join(format!("pixmaps/{name}.svg")),
+                ])
         })
         .find_map(|p| std::fs::read(p).ok())
 }
@@ -287,8 +291,21 @@ fn names(app: &App) -> Vec<String> {
     v
 }
 
-pub fn uninstall(app: &App, all: &[App], home: &Path) -> Vec<Pick> {
-    leftovers(app, all, home, false)
+pub fn aliases(app: &App) -> Vec<String> {
+    names(app).iter().map(|n| plain(n)).collect()
+}
+
+pub fn present(all: &[App], home: &Path) -> Option<HashSet<String>> {
+    let mut v = known(all);
+    if v.is_empty() {
+        return None;
+    }
+    for d in [".local/bin", ".cargo/bin", "bin", "go/bin", "Applications"] {
+        v.extend(read(home.join(d)).map(|p| plain(&stem(&p))));
+    }
+    v.extend(all.iter().flat_map(aliases));
+    v.remove("");
+    Some(v)
 }
 
 /// What an app leaves behind. Sandboxed apps have a folder of their own; the rest goes by name.

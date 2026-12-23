@@ -1,9 +1,9 @@
 //! Apps on macOS: bundles, matched to their data by bundle id.
-use super::{App, Startup, guess};
+use super::{App, Startup, guess, plain};
 use crate::clean::{Level, Pick};
 use rayon::prelude::*;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     process::Command,
 };
@@ -207,16 +207,38 @@ fn roots(home: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The app and its leftovers.
-pub fn uninstall(app: &App, all: &[App], home: &Path) -> Vec<Pick> {
-    let mut out = vec![Pick {
-        path: app.path.clone(),
-        reason: "The app".into(),
-        level: Level::Safe,
-        keep: None,
-    }];
-    out.extend(leftovers(app, all, home, false));
-    out
+/// The names an app is known by.
+pub fn aliases(app: &App) -> Vec<String> {
+    vec![plain(&app.name), plain(&app.id)]
+}
+
+/// Every app and command on this Mac. `None` when Spotlight is off and cannot tell.
+pub fn present(all: &[App], home: &Path) -> Option<HashSet<String>> {
+    let found = spotlight();
+    if found.is_empty() {
+        return None;
+    }
+    let mut v: HashSet<String> = all.iter().flat_map(aliases).collect();
+    for (path, id) in found {
+        v.insert(plain(&id));
+        // One app of a maker is enough to leave the maker's other files alone: they may be shared.
+        v.insert(plain(&id.splitn(3, '.').take(2).collect::<String>()));
+        v.insert(plain(&Path::new(&path).file_stem()?.to_string_lossy()));
+    }
+    for d in [
+        "/usr/bin",
+        "/usr/local/bin",
+        "/opt/homebrew/bin",
+        "/opt/local/bin",
+    ]
+    .map(PathBuf::from)
+    .into_iter()
+    .chain([".local/bin", ".cargo/bin", "bin", "go/bin", ".bun/bin"].map(|d| home.join(d)))
+    {
+        v.extend(read(d).map(|e| plain(&e.file_name().to_string_lossy())));
+    }
+    v.remove("");
+    Some(v)
 }
 
 /// What an app leaves behind. A match by id is trusted; a match by name only is marked careful.
@@ -274,8 +296,8 @@ pub fn leftovers(app: &App, all: &[App], home: &Path, _gone: bool) -> Vec<Pick> 
     out
 }
 
-/// Ids of every app macOS knows about, wherever it is, so that none is taken for removed.
-fn known_ids() -> Vec<String> {
+/// Path and id of every app macOS knows about, wherever it is, so that none is taken for removed.
+fn spotlight() -> Vec<(String, String)> {
     let out = Command::new("/usr/bin/mdfind")
         .args([
             "-attr",
@@ -287,7 +309,10 @@ fn known_ids() -> Vec<String> {
         .unwrap_or_default();
     String::from_utf8_lossy(&out)
         .lines()
-        .filter_map(|l| Some(l.rsplit_once("kMDItemCFBundleIdentifier = ")?.1.to_owned()))
+        .filter_map(|l| {
+            let (path, id) = l.rsplit_once("kMDItemCFBundleIdentifier = ")?;
+            Some((path.trim().to_owned(), id.to_owned()))
+        })
         .collect()
 }
 
@@ -309,7 +334,7 @@ pub fn orphans(all: &[App], home: &Path) -> Vec<Pick> {
     let known: std::collections::HashSet<String> = all
         .iter()
         .map(|a| vendor(&a.id))
-        .chain(known_ids().iter().map(|i| vendor(i)))
+        .chain(spotlight().iter().map(|a| vendor(&a.1)))
         .chain(
             startup(home)
                 .iter()
@@ -491,7 +516,7 @@ mod tests {
             app("Draw Beta", "com.acme.draw.beta"),
             app("Paint", "com.acme.paint"),
         ];
-        let got = uninstall(&all[0], &all, &home);
+        let got = crate::apps::uninstall(&all[0], &all, &home);
         let names: Vec<_> = got
             .iter()
             .filter(|p| p.path.starts_with(&home))

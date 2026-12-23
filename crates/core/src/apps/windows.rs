@@ -84,18 +84,38 @@ pub fn icon(_: &Path) -> Option<Vec<u8>> {
     None
 }
 
-pub fn uninstall(app: &App, all: &[App], home: &Path) -> Vec<Pick> {
-    leftovers(app, all, home, false)
+pub fn aliases(app: &App) -> Vec<String> {
+    let mut v = names(&app.name);
+    v.push(plain(&app.id));
+    v
+}
+
+pub fn present(all: &[App], home: &Path) -> Option<HashSet<String>> {
+    let mut v = present_names(all, home);
+    v.extend(all.iter().flat_map(aliases));
+    v.extend(
+        program_dirs(home)
+            .iter()
+            .flat_map(|d| list(d))
+            .map(|p| plain(&name_of(&p))),
+    );
+    v.remove("");
+    Some(v)
 }
 
 /// Names a program may use for its folders: "Draw 2.1 (x64)" also counts as "Draw".
 fn names(app: &str) -> Vec<String> {
-    let cut = app
-        .split([' ', '-'])
-        .take_while(|w| !w.starts_with(|c: char| c.is_ascii_digit() || c == '('))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let mut v = vec![plain(app), plain(&cut)];
+    // The first word is always part of the name, as in "7-Zip 24.08 (x64)".
+    let upto = |ends: &[char]| {
+        let words = app.split(ends).enumerate();
+        words
+            .take_while(|(i, w)| {
+                *i == 0 || !w.starts_with(|c: char| c.is_ascii_digit() || c == '(')
+            })
+            .map(|(_, w)| plain(w))
+            .collect::<String>()
+    };
+    let mut v = vec![plain(app), upto(&[' ']), upto(&[' ', '-'])];
     v.retain(|n| n.len() > 2);
     v.dedup();
     v
@@ -191,6 +211,18 @@ pub fn leftovers(app: &App, all: &[App], home: &Path, gone: bool) -> Vec<Pick> {
     out
 }
 
+/// Names of everything installed, running or in the Start menu.
+fn present_names(all: &[App], home: &Path) -> HashSet<String> {
+    let mut known: HashSet<String> = all.iter().flat_map(|a| names(&a.name)).collect();
+    known.extend(["windows", "microsoft", "intel", "nvidia", "amd", "realtek"].map(str::to_owned));
+    known.extend(crate::system::Running::now().names().map(plain));
+    // Programs that were only unpacked have no uninstaller, but their shortcuts show them.
+    for d in menus(home) {
+        known.extend(list(&d).map(|p| plain(&name_of(&p.with_extension("")))));
+    }
+    known
+}
+
 /// Folders of apps that seem to be gone. A guess by name and age, so always careful.
 pub fn orphans(all: &[App], home: &Path) -> Vec<Pick> {
     const SKIP: &[&str] = &[
@@ -221,13 +253,7 @@ pub fn orphans(all: &[App], home: &Path) -> Vec<Pick> {
         "MSBuild",
         "dotnet",
     ];
-    let mut known: HashSet<String> = all.iter().flat_map(|a| names(&a.name)).collect();
-    known.extend(["windows", "microsoft", "intel", "nvidia", "amd", "realtek"].map(str::to_owned));
-    known.extend(crate::system::Running::now().names().map(plain));
-    // Programs that were only unpacked have no uninstaller, but their shortcuts show them.
-    for d in menus(home) {
-        known.extend(list(&d).map(|p| plain(&name_of(&p.with_extension("")))));
-    }
+    let known = present_names(all, home);
     data_dirs(home)
         .iter()
         .chain(&program_dirs(home))

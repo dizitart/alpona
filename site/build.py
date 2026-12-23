@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Builds the site into site/dist: puts each page into the frame, copies static files, checks every link.
+
+    python3 site/build.py            then, to look at it:   python3 -m http.server -d site/dist
+
+A page is site/pages/<name>.html and starts with `title:` and `about:` lines. {version} and the numbers of
+known apps come from the repository. Standard library only.
+"""
+import html, math, re, shutil, sys
+from pathlib import Path
+
+SITE = Path(__file__).resolve().parent
+REPO, DIST = SITE.parent, SITE / "dist"
+URL = "https://alpona.dizitart.com"
+
+
+# Shown on the download page. Keep it true: say what was run, and what was not.
+TESTED = [
+    ("macOS on Apple silicon", "All automatic tests, whole-disk scans, dry runs on a real Mac."),
+    ("macOS on Intel", "Built, not run on a real Intel Mac."),
+    ("Ubuntu 26.04 on Arm", "All automatic tests. In use on the desktop: whole-disk scan, removing leftovers, putting them back."),
+    ("Debian 13 and Fedora", "The packages install and the window opens."),
+]
+
+
+def petal(r1, r2, width, angle):
+    """One leaf from radius r1 to r2."""
+    mid = (r1 + r2) / 2
+    return (f'<path pathLength="1" transform="rotate({angle:.2f})" d="M0 {-r1}C{width} {-mid + (r2 - r1) * .12:.1f} '
+            f'{width * .8:.1f} {-r2 + (r2 - r1) * .2:.1f} 0 {-r2}C{-width * .8:.1f} {-r2 + (r2 - r1) * .2:.1f} '
+            f'{-width} {-mid + (r2 - r1) * .12:.1f} 0 {-r1}Z"/>')
+
+
+def arc(r1, r2, a, b):
+    p = lambda r, t: f"{r * math.sin(math.radians(t)):.1f} {-r * math.cos(math.radians(t)):.1f}"
+    big = int(b - a > 180)
+    return f"M{p(r1, a)}L{p(r2, a)}A{r2} {r2} 0 {big} 1 {p(r2, b)}L{p(r1, b)}A{r1} {r1} 0 {big} 0 {p(r1, a)}Z"
+
+
+def alpona():
+    """The drawing of the front page: rings of white paste, and between them one ring that is a disk map."""
+    rings = []
+    rings.append('<circle pathLength="1" r="30"/>' + "".join(petal(34, 92, 17, i * 45) for i in range(8)))
+    rings.append("".join(petal(66, 118, 11, i * 45 + 22.5) for i in range(8)) + '<circle pathLength="1" r="128"/>')
+    powders, at = [], 0
+    for share, colour in [(34, "#ffb92e"), (24, "#ff5a36"), (15, "#ff5fa2"), (10, "#8d6bff"), (8, "#3aa0ff"),
+                          (5, "#2fc7ae"), (4, "#86d95c")]:
+        end = at + share * 3.6
+        powders.append(f'<path fill="{colour}" d="{arc(136, 172, at + .8, end - .8)}"/>')
+        n = max(1, share // 6)
+        for k in range(n):
+            if (k + share) % 4 != 3:
+                a, w = at + (end - at) * k / n, (end - at) / n
+                powders.append(f'<path fill="{colour}" fill-opacity=".62" d="{arc(176, 200, a + .8, a + w - .8)}"/>')
+        at = end
+    rings.append('<circle pathLength="1" r="210"/>' + "".join(petal(214, 282, 17, i * 22.5) for i in range(16)))
+    rings.append("".join(petal(252, 312, 9, i * 22.5 + 11.25) for i in range(16)))
+    loops = "".join(f'<path pathLength="1" transform="rotate({i * 11.25:.2f})" d="M-16 -322C-20 -352 20 -352 16 -322"/>'
+                    for i in range(32))
+    rings.append('<circle pathLength="1" r="321"/>' + loops)
+    dots = "".join(f'<circle transform="rotate({i * 11.25 + 5.6:.2f})" cy="-354" r="{3.4 if i % 2 else 2}"/>'
+                   for i in range(32))
+    lines = "".join(f'<g class="ring" style="--n:{i}">{r}</g>' for i, r in enumerate(rings))
+    return (f'<svg class="alpona" viewBox="-364 -364 728 728" aria-hidden="true"><g class="powder">{"".join(powders)}</g>'
+            f'<g class="paste">{lines}</g><g class="dots">{dots}</g></svg>')
+
+
+def facts():
+    count = {s: sum(1 for _ in open(REPO / f"rules/known/{s}.tsv", encoding="utf-8")) for s in ("macos", "windows", "linux")}
+    version = re.search(r'^version = "(.+?)"', (REPO / "Cargo.toml").read_text(), re.M)[1]
+    tested = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in TESTED)
+    return {"version": version, "tested": tested, "alpona": alpona(), "apps": f"{sum(count.values()):,}",
+            **{f"apps_{k}": f"{v:,}" for k, v in count.items()}}
+
+
+def contents(body):
+    """The side list of the manual, from its headings."""
+    items = re.findall(r'<h([23]) id="([^"]+)">(.*?)</h\1>', body)
+    return "".join(f'<li class="l{n}"><a href="#{i}">{t}</a></li>' for n, i, t in items)
+
+
+def build():
+    shutil.rmtree(DIST, ignore_errors=True)
+    shutil.copytree(SITE / "static", DIST)
+    frame, known, urls = (SITE / "frame.html").read_text(), facts(), []
+    for page in sorted((SITE / "pages").glob("*.html")):
+        head, body = page.read_text().split("\n\n", 1)
+        meta = dict(line.split(": ", 1) for line in head.splitlines())
+        name = page.stem
+        path = {"index": "/", "404": "/404.html"}.get(name, f"/{name}/")
+        fill = {**known, "contents": contents(body), "path": path, "url": URL + path, "name": name,
+                **{k: html.escape(v) for k, v in meta.items()}}
+        put = lambda text: re.sub(r"\{(\w+)\}", lambda m: fill.get(m[1], m[0]), text)
+        out = DIST / ("404.html" if name == "404" else "index.html" if name == "index" else f"{name}/index.html")
+        out.parent.mkdir(exist_ok=True)
+        text = put(frame.replace("{body}", put(body)))
+        out.write_text(text.replace(f'<a href="{path}"', f'<a aria-current="page" href="{path}"'))
+        if name != "404":
+            urls.append(f"<url><loc>{URL}{path}</loc></url>")
+    (DIST / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/'
+                                      f'schemas/sitemap/0.9">{"".join(urls)}</urlset>\n')
+
+
+def check():
+    bad, pages = [], list(DIST.rglob("*.html"))
+    for page in pages:
+        text = page.read_text()
+        bad += [f"{page.relative_to(DIST)}: {m} was not filled in" for m in re.findall(r"\{\w+\}", text)]
+        for url in re.findall(r'(?:href|src)="([^"]*)"', text):
+            if re.match(r"https://|mailto:|data:", url):
+                continue
+            path, _, part = url.partition("#")
+            to = DIST / path.lstrip("/") if path else page
+            to = to / "index.html" if to.is_dir() else to
+            if not to.is_file():
+                bad.append(f"{page.relative_to(DIST)}: {url} does not exist")
+            elif part and f'id="{part}"' not in to.read_text():
+                bad.append(f"{page.relative_to(DIST)}: {url} has no such part")
+        bad += [f"{page.relative_to(DIST)}: a picture without alt" for m in re.findall(r"<img[^>]*>", text) if "alt=" not in m]
+    if bad:
+        sys.exit("\n".join(bad))
+    print(f"{len(pages)} pages in {DIST}, every link inside the site works")
+
+
+build()
+check()

@@ -46,3 +46,19 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy site/dist --project-name=alpona --branch=main
+      # Does nothing once the address is connected. The DNS record needs a token that may edit the zone.
+      - name: Connect alpona.dizitart.com
+        if: env.READY == 'true'
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "https://api.cloudflare.com/client/v4/$1" "${@:2}"; }
+          domains=accounts/$ACCOUNT/pages/projects/alpona/domains
+          api $domains | jq -e '.result[]? | select(.name == "alpona.dizitart.com")' >/dev/null ||
+            api $domains -d '{"name":"alpona.dizitart.com"}' | jq '{success, errors}'
+          zone=$(api 'zones?name=dizitart.com' | jq -r '.result[0].id // empty')
+          [ -n "$zone" ] || { echo "::warning::This token cannot see the zone dizitart.com. Add a CNAME from alpona to alpona.pages.dev by hand."; exit 0; }
+          api "zones/$zone/dns_records?name=alpona.dizitart.com" | jq -e '.result | length > 0' >/dev/null ||
+            api "zones/$zone/dns_records" -d '{"type":"CNAME","name":"alpona","content":"alpona.pages.dev","proxied":true}' | jq '{success, errors}'
+          api $domains | jq '[.result[]? | {name, status}]'

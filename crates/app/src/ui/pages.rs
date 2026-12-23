@@ -50,9 +50,15 @@ fn col() -> Div {
 
 /// The file name is what people look for, so long paths lose their middle.
 fn short(p: &Path, home: &Path) -> String {
-    match p.strip_prefix(home) {
+    let shown = match p.strip_prefix(home) {
         Ok(r) if !r.as_os_str().is_empty() => format!("~/{}", r.display()),
         _ => p.display().to_string(),
+    };
+    // Rules are written with "/", which Windows accepts but nobody there writes.
+    if cfg!(windows) {
+        shown.replace('/', "\\")
+    } else {
+        shown
     }
 }
 

@@ -1,6 +1,8 @@
 //! Lists one folder with sizes. macOS uses `getattrlistbulk`, which returns many entries per call.
 use serde::{Deserialize, Serialize};
-use std::{ffi::OsString, io, path::Path};
+use std::ffi::OsString;
+#[cfg(unix)]
+use std::{io, path::Path};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Kind {
@@ -53,16 +55,20 @@ pub fn list(path: &Path, want_freed: bool) -> io::Result<Listing> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub use crate::win::list;
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn list(path: &Path, _want_freed: bool) -> io::Result<Listing> {
     portable(path)
 }
 
+#[cfg(unix)]
 fn portable(path: &Path) -> io::Result<Listing> {
     let mut entries = Vec::new();
     for e in std::fs::read_dir(path)? {
         let e = e?;
-        let Ok(m) = std::fs::symlink_metadata(e.path()) else {
+        let Ok(m) = e.metadata() else {
             continue;
         };
         let kind = if m.is_dir() {
@@ -72,14 +78,10 @@ fn portable(path: &Path) -> io::Result<Listing> {
         } else {
             Kind::Other
         };
-        #[cfg(unix)]
         let (size, links, dev, ino) = {
             use std::os::unix::fs::MetadataExt;
             (m.blocks() * 512, m.nlink() as u32, m.dev(), m.ino())
         };
-        // ponytail: Windows sizes are apparent lengths; use FileStandardInfo when M9 starts.
-        #[cfg(not(unix))]
-        let (size, links, dev, ino) = (m.len(), 1, 0, 0);
         let secs = |t: io::Result<std::time::SystemTime>| {
             t.ok()
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
@@ -98,10 +100,7 @@ fn portable(path: &Path) -> io::Result<Listing> {
             dataless: false,
         });
     }
-    #[cfg(unix)]
     let dev = std::os::unix::fs::MetadataExt::dev(&std::fs::metadata(path)?);
-    #[cfg(not(unix))]
-    let dev = 0;
     Ok(Listing { dev, entries })
 }
 

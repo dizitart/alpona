@@ -533,6 +533,45 @@ impl Ui {
 
     // ------------------------------------------------------------ frame
 
+    /// A strip to drag the window by, with the three window buttons.
+    fn frame(&self, cx: &mut Cx) -> impl IntoElement {
+        row()
+            .h(px(44.))
+            .flex_none()
+            .px_3()
+            .gap_1()
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .on_mouse_down(MouseButton::Left, |e, window, _| {
+                        if e.click_count == 2 {
+                            window.zoom_window()
+                        } else {
+                            window.start_window_move()
+                        }
+                    }),
+            )
+            .child(
+                self.button("minimise", "–", Style2::Quiet, cx, |_, window, _| {
+                    window.minimize_window()
+                })
+                .aria_label("Minimise"),
+            )
+            .child(
+                self.button("maximise", "□", Style2::Quiet, cx, |_, window, _| {
+                    window.zoom_window()
+                })
+                .aria_label("Maximise"),
+            )
+            .child(
+                self.button("close", "✕", Style2::Quiet, cx, |_, window, _| {
+                    window.remove_window()
+                })
+                .aria_label("Close"),
+            )
+    }
+
     fn sidebar(&self, cx: &mut Cx) -> impl IntoElement {
         let (t, s) = (self.t(), self.scene());
         const STEP: f32 = 42.;
@@ -1105,14 +1144,30 @@ impl Ui {
                     .child(
                         row()
                             .gap_1()
-                            .child(self.button("disks", "Disks", Style2::Quiet, cx, |ui, _, cx| {
-                                ui.stop_scan();
-                                ui.scan = None;
-                                ui.volumes = system::volumes();
-                                cx.notify();
-                            }))
+                            .child(
+                                self.button("disks", "Disks", Style2::Quiet, cx, |ui, _, cx| {
+                                    ui.stop_scan();
+                                    ui.scan = None;
+                                    ui.volumes = system::volumes();
+                                    cx.notify();
+                                }),
+                            )
                             .children(crumbs.into_iter().skip(skip).map(|(id, name)| {
-                                row().min_w_0().child(div().text_color(t.soft).child("›")).child(self.button(("crumb", id), name, Style2::Quiet, cx, move |ui, _, cx| ui.go(id, cx)).min_w_0().flex_shrink_1().truncate())
+                                row()
+                                    .min_w_0()
+                                    .child(div().text_color(t.soft).child("›"))
+                                    .child(
+                                        self.button(
+                                            ("crumb", id),
+                                            name,
+                                            Style2::Quiet,
+                                            cx,
+                                            move |ui, _, cx| ui.go(id, cx),
+                                        )
+                                        .min_w_0()
+                                        .flex_shrink_1()
+                                        .truncate(),
+                                    )
                             })),
                     )
                     .child(map),
@@ -1129,7 +1184,20 @@ impl Ui {
                     .child(search)
                     .child(list)
                     .when(small.0 > 0 && self.query.is_empty(), |d| {
-                        d.child(row().px_3().py_1().text_sm().text_color(t.soft).child(div().flex_1().child(format!("{} under 1 MB", count(small.1 as u64, "file")))).child(self.sized(small.0)))
+                        d.child(
+                            row()
+                                .px_3()
+                                .py_1()
+                                .text_sm()
+                                .text_color(t.soft)
+                                .child(
+                                    div().flex_1().child(format!(
+                                        "{} under 1 MB",
+                                        count(small.1 as u64, "file")
+                                    )),
+                                )
+                                .child(self.sized(small.0)),
+                        )
                     })
                     .when(hidden > 0, |d| {
                         d.child(
@@ -1140,24 +1208,82 @@ impl Ui {
                                 .bg(t.panel)
                                 .border_1()
                                 .border_color(t.line)
-                                .child(row().justify_between().text_sm().font_weight(FontWeight::SEMIBOLD).child("Hidden space").child(human(hidden)))
+                                .child(
+                                    row()
+                                        .justify_between()
+                                        .text_sm()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child("Hidden space")
+                                        .child(human(hidden)),
+                                )
                                 .child(div().text_xs().text_color(t.soft).child(format!(
-                                    "Used, but in no folder Alpona could read: system volumes, swap, search indexes{}{}.",
-                                    match self.space.get().map_or(0, |s| s.snapshots.len()) { 0 => String::new(), n => format!(", {}", count(n as u64, "Time Machine snapshot")) },
-                                    if locked > 0 { format!(", {}", count(locked as u64, "locked folder")) } else { String::new() }
+                                    "Used, but in no folder Alpona could read: {}{}{}.",
+                                    if MAC {
+                                        "system volumes, swap, search indexes"
+                                    } else {
+                                        "file system records, snapshots, reserved space"
+                                    },
+                                    match self.space.get().map_or(0, |s| s.snapshots.len()) {
+                                        0 => String::new(),
+                                        n => format!(
+                                            ", {}",
+                                            count(n as u64, "Time Machine snapshot")
+                                        ),
+                                    },
+                                    if locked > 0 {
+                                        format!(", {}", count(locked as u64, "locked folder"))
+                                    } else {
+                                        String::new()
+                                    }
                                 )))
-                                .child(row().when(locked > 0, |d| d.child(self.button("locked", "Measure locked folders…", Style2::Quiet, cx, |ui, _, cx| ui.measure_locked(cx)))).when(cfg!(target_os = "macos"), |d| d.child(self.button("space", "Look inside…", Style2::Quiet, cx, |ui, _, cx| ui.show(Page::Care, cx))))),
+                                .child(
+                                    row()
+                                        .when(locked > 0, |d| {
+                                            d.child(self.button(
+                                                "locked",
+                                                "Measure locked folders…",
+                                                Style2::Quiet,
+                                                cx,
+                                                |ui, _, cx| ui.measure_locked(cx),
+                                            ))
+                                        })
+                                        .when(cfg!(target_os = "macos"), |d| {
+                                            d.child(self.button(
+                                                "space",
+                                                "Look inside…",
+                                                Style2::Quiet,
+                                                cx,
+                                                |ui, _, cx| ui.show(Page::Care, cx),
+                                            ))
+                                        }),
+                                ),
                         )
                     })
-                    .child(row().justify_between().px_3().text_xs().text_color(t.soft).child(status).child(if scanning {
-                        self.button("stop", "Stop", Style2::Quiet, cx, |ui, _, _| ui.stop_scan())
-                    } else {
-                        self.button("again", "Scan again", Style2::Quiet, cx, |ui, _, cx| {
-                            if let Some(v) = ui.scanned.clone() {
-                                ui.scan_volume(v, cx);
-                            }
-                        })
-                    })),
+                    .child(
+                        row()
+                            .justify_between()
+                            .px_3()
+                            .text_xs()
+                            .text_color(t.soft)
+                            .child(status)
+                            .child(if scanning {
+                                self.button("stop", "Stop", Style2::Quiet, cx, |ui, _, _| {
+                                    ui.stop_scan()
+                                })
+                            } else {
+                                self.button(
+                                    "again",
+                                    "Scan again",
+                                    Style2::Quiet,
+                                    cx,
+                                    |ui, _, cx| {
+                                        if let Some(v) = ui.scanned.clone() {
+                                            ui.scan_volume(v, cx);
+                                        }
+                                    },
+                                )
+                            }),
+                    ),
             )
             .into_any_element()
     }
@@ -1267,7 +1393,7 @@ impl Ui {
         let found = match &self.junk {
             Load::None => {
                 let orb = self.orb("go", "Scan", false, cx, |ui, _, cx| ui.smart_scan(cx));
-                return self.hero("Sweep your Mac clean", "Smart Scan finds caches, logs, old installers and build leftovers. You see every item before anything happens.", false, None, Some(orb));
+                return self.hero(&format!("Sweep your {COMPUTER} clean"), "Smart Scan finds caches, logs, old installers and build leftovers. You see every item before anything happens.", false, None, Some(orb));
             }
             Load::Busy => {
                 return self.hero(
@@ -1665,7 +1791,7 @@ impl Ui {
 
     fn apps_page(&self, cx: &mut Cx) -> AnyElement {
         let t = self.t();
-        let page = self.page("apps").child(self.header("Apps", "Remove an app together with the files it left around your Mac. Untick the app itself to reset it instead. Apple’s own apps are not listed."));
+        let page = self.page("apps").child(self.header("Apps", if MAC { "Remove an app together with the files it left around your Mac. Untick the app itself to reset it instead. Apple’s own apps are not listed." } else { "Uninstall an app the way your system does it, then clear everything it left behind." }));
         let Load::Ready(all) = &self.apps else {
             return page
                 .child(self.empty("Reading your apps…"))
@@ -1752,18 +1878,43 @@ impl Ui {
             .bg(t.panel)
             .border_1()
             .border_color(t.line);
-        let right =
-            match &self.parts {
-                Load::None => right.child(self.empty("Choose an app to see its files.")),
-                Load::Busy => right.child(self.empty("Looking for its files…")),
-                Load::Ready(v) => {
-                    let trusted: Vec<_> = v
-                        .iter()
-                        .filter(|p| p.0.level == Level::Safe)
-                        .cloned()
-                        .collect();
-                    let on = trusted.iter().all(|p| self.picked.contains_key(&p.0.path));
-                    right
+        let right = match &self.parts {
+            Load::None => right.child(self.empty("Choose an app to see its files.")),
+            Load::Busy => right.child(self.empty("Looking for its files…")),
+            Load::Ready(v) => {
+                let trusted: Vec<_> = v
+                    .iter()
+                    .filter(|p| p.0.level == Level::Safe)
+                    .cloned()
+                    .collect();
+                let on = trusted.iter().all(|p| self.picked.contains_key(&p.0.path));
+                let every = v.clone();
+                let all_on = every.iter().all(|p| self.picked.contains_key(&p.0.path));
+                let headline = match &self.gone {
+                    Some(a) if v.is_empty() => {
+                        Some(format!("{} is gone and left nothing behind.", a.name))
+                    }
+                    Some(a) => Some(format!("{} is gone. It left this behind:", a.name)),
+                    None if self.app.is_none() => Some(
+                        "These seem to belong to apps that are gone. Look before you tick.".into(),
+                    ),
+                    None => None,
+                };
+                let remover = self
+                    .app
+                    .filter(|&i| all.get(i).is_some_and(|a| a.remover.is_some()));
+                right
+                        .children(headline.map(|h| div().p_2().text_sm().child(h)))
+                        .when_some(remover, |d, i| {
+                            let busy = matches!(self.task, Some((REMOVE, Load::Busy)));
+                            d.child(
+                                row()
+                                    .p_2()
+                                    .gap_4()
+                                    .child(col().flex_1().min_w_0().child(div().text_sm().text_color(t.soft).child("Uninstall it first. Then Alpona shows everything it left, ready to remove.")).children(self.said_by(REMOVE)))
+                                    .when(!busy, |d| d.child(self.button("uninstall", "Uninstall…", Style2::Main, cx, move |ui, window, cx| ui.remove_app(i, window, cx)))),
+                            )
+                        })
                         .when(self.app_busy, |d| {
                             d.child(
                                 div().p_2().text_sm().text_color(t.warn).child(
@@ -1777,7 +1928,7 @@ impl Ui {
                                 .p_2()
                                 .justify_between()
                                 .child(div().text_sm().text_color(t.soft).child(
-                                    "Ticking all takes the app and the data that carries its ID.",
+                                    if self.gone.is_some() || !MAC { "Data that surely belongs to this app." } else { "Ticking all takes the app and the data that carries its ID." },
                                 ))
                                 .child(self.button(
                                     "all",
@@ -1788,7 +1939,16 @@ impl Ui {
                                 )),
                         )
                         })
-                        .when(v.is_empty(), |d| d.child(self.empty("Nothing found.")))
+                        .when(every.iter().any(|p| p.0.level != Level::Safe) && !self.app_busy, |d| {
+                            d.child(
+                                row()
+                                    .p_2()
+                                    .justify_between()
+                                    .child(div().text_sm().text_color(t.soft).child("Including matches by name. Check those first."))
+                                    .child(self.button("everything", if all_on { "Untick everything" } else { "Tick everything" }, Style2::Plain, cx, move |ui, _, cx| ui.set_all(every.clone(), !all_on, cx))),
+                            )
+                        })
+                        .when(v.is_empty() && self.gone.is_none(), |d| d.child(self.empty("Nothing found.")))
                         .children(v.iter().enumerate().map(|(i, (p, size))| {
                             self.pick_row(
                                 ("part", i),
@@ -1799,8 +1959,8 @@ impl Ui {
                                 cx,
                             )
                         }))
-                }
-            };
+            }
+        };
         page.child(
             row()
                 .flex_1()
@@ -1818,9 +1978,9 @@ impl Ui {
         let page = self
             .page("startup")
             .overflow_y_scroll()
-            .child(row().justify_between().items_start().child(self.header("Startup items", "Background programs that start by themselves. Turning one off takes effect at the next login, and you can turn it on again here.")).child(
-                self.button("login", "Login Items settings", Style2::Plain, cx, |_, _, cx| cx.open_url("x-apple.systempreferences:com.apple.LoginItems-Settings.extension")),
-            ));
+            .child(row().justify_between().items_start().child(self.header("Startup items", "Background programs that start by themselves. Turning one off takes effect at the next login, and you can turn it on again here.")).when(!cfg!(target_os = "linux"), |d| d.child(
+                self.button("login", if MAC { "Login Items settings" } else { "Startup settings" }, Style2::Plain, cx, |_, _, cx| cx.open_url(if MAC { "x-apple.systempreferences:com.apple.LoginItems-Settings.extension" } else { "ms-settings:startupapps" })),
+            )));
         let Load::Ready(v) = &self.startup else {
             return page
                 .child(self.empty("Reading startup items…"))
@@ -1885,7 +2045,7 @@ impl Ui {
         let t = self.t();
         self.page("care")
             .overflow_y_scroll()
-            .child(self.header("Maintenance", "Tools that come with macOS or apps you installed. Run one when you have the problem it describes; none of them need running regularly."))
+            .child(self.header("Maintenance", "Tools that come with your system or with apps you installed. Run one when you have the problem it describes; none of them need running regularly."))
             .when(cfg!(target_os = "macos"), |d| d.child(self.space_card(cx)))
             .child(col().gap_3().children(system::tasks().into_iter().enumerate().map(|(i, task)| {
                 let busy = self.task.as_ref().is_some_and(|x| x.0 == task.name && matches!(x.1, Load::Busy));
@@ -2049,9 +2209,9 @@ impl Ui {
 
     fn history_page(&self, cx: &mut Cx) -> AnyElement {
         let t = self.t();
-        let page = self.page("history").overflow_y_scroll().child(self.header("History", "Everything Alpona removed from this Mac. Items in the Trash can go back to where they were."));
+        let page = self.page("history").overflow_y_scroll().child(self.header("History", format!("Everything Alpona removed from this {COMPUTER}. Items in the {TRASH} can go back to where they were.")));
         if self.history.is_empty() {
-            return self.hero("Nothing removed yet", "Everything Alpona removes from this Mac is listed here, and items in the Trash can go back to where they were.", false, None, None);
+            return self.hero("Nothing removed yet", format!("Everything Alpona removes from this {COMPUTER} is listed here, and items in the {TRASH} can go back to where they were."), false, None, None);
         }
         page.child(
             col().children(self.history.iter().take(500).enumerate().map(|(i, r)| {
@@ -2158,7 +2318,7 @@ impl Ui {
                 let mut s = String::new();
                 if trash > 0 {
                     s += &format!(
-                        "{} would move to the Trash, which frees space once you empty it. ",
+                        "{} would move to the {TRASH}, which frees space once you empty it. ",
                         count(trash, "item")
                     );
                 }
@@ -2265,7 +2425,7 @@ impl Ui {
                 )
                 .children(plan.items.iter().take(MOST).map(|i| {
                     let how = if i.action == Action::Trash {
-                        "Trash"
+                        TRASH
                     } else {
                         "Delete"
                     };
@@ -2306,7 +2466,7 @@ impl Ui {
                 .is_some_and(|v| self.dry || v.iter().any(|o| o.status != Status::WouldDo));
             let verb = match (self.dry, trash, gone) {
                 (true, ..) => "Run the dry run".to_owned(),
-                (_, _, 0) => format!("Move {} to Trash", count(trash, "item")),
+                (_, _, 0) => format!("Move {} to {TRASH}", count(trash, "item")),
                 (_, 0, _) => format!("Delete {}", count(gone, "item")),
                 _ => format!("Remove {}", count(trash + gone, "item")),
             };
@@ -2319,7 +2479,11 @@ impl Ui {
                 d.child(self.button(
                     "how",
                     if all_gone {
-                        "Use the Trash instead"
+                        if WINDOWS {
+                            "Use the Recycle Bin instead"
+                        } else {
+                            "Use the Trash instead"
+                        }
                     } else {
                         "Delete permanently instead"
                     },
@@ -2382,9 +2546,21 @@ impl Ui {
 
 fn said(o: &Outcome) -> &'static str {
     match (o.status, o.action) {
-        (Status::WouldDo, Action::Trash) => "Would move to Trash",
+        (Status::WouldDo, Action::Trash) => {
+            if WINDOWS {
+                "Would move to Recycle Bin"
+            } else {
+                "Would move to Trash"
+            }
+        }
         (Status::WouldDo, Action::Delete) => "Would delete",
-        (Status::Done, Action::Trash) => "Moved to Trash",
+        (Status::Done, Action::Trash) => {
+            if WINDOWS {
+                "Moved to Recycle Bin"
+            } else {
+                "Moved to Trash"
+            }
+        }
         (Status::Done, Action::Delete) => "Deleted",
         (Status::Skipped, _) => "Skipped",
         (Status::Failed, _) => "Failed",
@@ -2399,6 +2575,8 @@ impl Render for Ui {
         if entering && !self.still {
             window.request_animation_frame();
         }
+        // Some Linux desktops give windows no title bar, so draw what is needed to handle one.
+        let framed = matches!(window.window_decorations(), Decorations::Client { .. });
         let t = self.t();
         let page = match self.page {
             Page::Map => self.map_page(window, cx),
@@ -2430,7 +2608,10 @@ impl Render for Ui {
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
-                    .child(div().h(px(14.)).flex_none())
+                    .child(match framed {
+                        true => self.frame(cx).into_any_element(),
+                        false => div().h(px(14.)).flex_none().into_any_element(),
+                    })
                     .child(col().flex_1().min_h_0().child(page).with_animation(
                         ("enter", self.page as usize),
                         Animation::new(Duration::from_millis(380)).with_easing(ease_out_quint()),
@@ -2444,5 +2625,59 @@ impl Render for Ui {
                     ),
             )
             .children(self.review.as_ref().map(|r| self.review_sheet(r, cx)))
+            .when(framed, |d| d.children(edges()))
     }
+}
+
+/// Invisible strips that resize a window which has no frame of its own.
+fn edges() -> Vec<Div> {
+    use ResizeEdge::*;
+    const W: f32 = 6.;
+    let strip = |edge: ResizeEdge, cursor: CursorStyle| {
+        div()
+            .absolute()
+            .cursor(cursor)
+            .on_mouse_down(MouseButton::Left, move |_, window, _| {
+                window.start_window_resize(edge)
+            })
+    };
+    let (w, x) = (px(W), px(W * 2.));
+    vec![
+        strip(Top, CursorStyle::ResizeUpDown)
+            .top_0()
+            .left_0()
+            .right_0()
+            .h(w),
+        strip(Bottom, CursorStyle::ResizeUpDown)
+            .bottom_0()
+            .left_0()
+            .right_0()
+            .h(w),
+        strip(Left, CursorStyle::ResizeLeftRight)
+            .left_0()
+            .top_0()
+            .bottom_0()
+            .w(w),
+        strip(Right, CursorStyle::ResizeLeftRight)
+            .right_0()
+            .top_0()
+            .bottom_0()
+            .w(w),
+        strip(TopLeft, CursorStyle::ResizeUpLeftDownRight)
+            .top_0()
+            .left_0()
+            .size(x),
+        strip(TopRight, CursorStyle::ResizeUpRightDownLeft)
+            .top_0()
+            .right_0()
+            .size(x),
+        strip(BottomLeft, CursorStyle::ResizeUpRightDownLeft)
+            .bottom_0()
+            .left_0()
+            .size(x),
+        strip(BottomRight, CursorStyle::ResizeUpLeftDownRight)
+            .bottom_0()
+            .right_0()
+            .size(x),
+    ]
 }

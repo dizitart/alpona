@@ -1,4 +1,5 @@
 //! Safety and accuracy tests. Everything they remove is inside a temp folder they made.
+#![cfg(unix)]
 use alpona_core::{clean::*, dupes, scan::Scan};
 use std::{
     fs,
@@ -219,6 +220,58 @@ fn protected_paths_are_refused_however_they_are_written() {
             protected(Path::new(p), home)
         );
     }
+    let home = r"C:\Users\me";
+    for p in [
+        r"C:\",
+        r"d:\",
+        r"C:\Windows",
+        r"C:\WINDOWS\System32\x.dll",
+        r"C:\Windows\Temp",
+        r"C:\Windows\SoftwareDistribution",
+        r"C:\Windows.old",
+        r"D:\Windows\x",
+        r"C:\Program Files",
+        r"C:\Program Files\WindowsApps\x",
+        r"C:\ProgramData\Microsoft\Crypto\x",
+        r"C:\$Recycle.Bin",
+        r"C:\$Recycle.Bin\S-1-5-21-1",
+        r"C:\Users",
+        r"C:\Users\other",
+        r"C:\Users\me",
+        r"C:\Users\me\Documents",
+        r"C:\Users\me\OneDrive - Work",
+        r"C:\Users\me\NTUSER.DAT",
+        r"C:\Users\me\ntuser.dat.LOG1",
+        r"C:\Users\me\.ssh\id",
+        r"C:\Users\me\AppData\Local",
+        r"C:\Users\me\AppData\Roaming\Microsoft",
+        r"C:\Users\me\AppData\Roaming\Microsoft\Protect\x",
+        r"C:\pagefile.sys",
+        r"C:\Windows.\System32",
+        r"C:\Users\me\a\..\Documents",
+        r"C:\x:stream",
+        r"\\server\share\x",
+        r"\\?\Volume{1}\x",
+        r"relative\x",
+        r"C:x",
+    ] {
+        assert!(protected_windows(p, home).is_some(), "not protected: {p}");
+    }
+    for p in [
+        r"C:\Windows\Temp\x",
+        r"C:\Windows\SoftwareDistribution\Download\x",
+        r"C:\$Recycle.Bin\S-1-5-21-1\$Rabc",
+        r"C:\Program Files\Draw",
+        r"C:\ProgramData\Draw",
+        r"C:\Users\me\Documents\old.zip",
+        r"C:\Users\me\AppData\Local\Temp\x",
+        r"C:\Users\me\AppData\Local\Draw",
+        r"C:\Users\me\AppData\Local\Microsoft\Windows\Explorer\thumbcache_96.db",
+        r"D:\Games\x",
+        r"C:\Windowsx",
+    ] {
+        assert_eq!(protected_windows(p, home), None, "wrongly protected: {p}");
+    }
     // Through a link: the parent is resolved before the check.
     let t = Tmp::new("prot");
     symlink("/usr", t.0.join("innocent")).unwrap();
@@ -364,8 +417,14 @@ fn scan_totals_are_exact() {
         .unwrap();
     t.put("root/locked/x", 5000);
     fs::set_permissions(root.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
-    let du = Command::new("/usr/bin/du")
-        .args(["-sk"])
+    // Folders themselves take space on Linux file systems; the map shows only what is in them.
+    let sum = if cfg!(target_os = "macos") {
+        r#"du -sk "$0""#
+    } else {
+        r#"find "$0" ! -type d -printf '%i %k\n' 2>/dev/null | sort -u | awk '{s+=$2} END {print s}'"#
+    };
+    let du = Command::new("/bin/sh")
+        .args(["-c", sum])
         .arg(&root)
         .output()
         .unwrap()

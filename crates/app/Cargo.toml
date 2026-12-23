@@ -17,3 +17,6 @@ shots = ["dep:image", "gpui/test-support", "gpui_platform/test-support"]
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", features = ["test-support"] }
+
+[build-dependencies]
+winresource = "0.1"

@@ -42,7 +42,7 @@ The core never imports GPUI, so changing toolkit would cost the UI crate only.
 | System | Fast path | Fallback |
 |---|---|---|
 | macOS | `getattrlistbulk`: many entries and sizes per call | `readdir` + `lstat` |
-| Windows | NTFS Master File Table, needs elevation | `GetFileInformationByHandleEx` directory listing |
+| Windows | `GetFileInformationByHandleEx`: many entries per call (reading the Master File Table is not built) | same |
 | Linux | `getdents64` + `statx` | same |
 
 - A work-stealing pool over folders. The UI reads a snapshot about 10 times a second and never waits on the scan.
@@ -94,3 +94,29 @@ Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked f
 - macOS has no public call to free purgeable space. Alpona uses `CacheDeleteCopyPurgeableSpaceWithInfo` and `CacheDeletePurgeSpaceWithInfo` from Apple's private `CacheDelete` framework, found at run time. If they disappear, the page says "Not reported" and nothing else breaks. This rules out the Mac App Store, which was out of scope already.
 - macOS chooses the files, so this does not go through `core::clean` and there is no list to review. It asks first, and a dry run only says how much it would ask for.
 - The purge call was tried on an empty disk image, never on a real disk.
+
+## Uninstalling and leftovers
+| System | The app itself | What it left |
+|---|---|---|
+| macOS | the bundle goes to the Trash like any item | matched by bundle id and group container; by name only is marked "check first" |
+| Linux | apt, dnf, zypper, pacman, Flatpak or Snap, through `pkexec` where needed | XDG folders, dot folders, `~/.var/app`, by id or name |
+| Windows | its own registered uninstaller | AppData, ProgramData, shortcuts and the install folder, by name only |
+
+- After any uninstall the same panel lists what is still there. Nothing found by name alone is ticked for you, and everything goes through the usual review.
+- "Leftovers of removed apps" is a guess: no installed app, running program or startup item has that id or maker.
+- On Linux and Windows a dry run shows the command, and on Linux the packages that would go.
+
+## Linux
+- Every step to an item is opened without following links (`O_PATH|O_NOFOLLOW`), and the action is relative to that handle.
+- Linux reuses inode numbers at once, so a plan also holds the change time. A test caught a replaced file being deleted without it.
+- Trash as freedesktop.org describes it, also on other disks. Bind mounts and btrfs subvolumes come from `mountinfo`.
+- Desktops that give no title bar (GNOME on Wayland) get one drawn by the app.
+- No AppImage: `pkexec` cannot start a program from inside one.
+- With Mesa 22.3's software renderer (Debian 12 without a graphics card) the window stayed black; with Debian 13 and current Fedora it draws.
+
+## Windows
+- Deletes go through a handle opened without sharing deletion, checked by volume and file number. Junctions are removed, never entered.
+- Recycle Bin through the shell, then the item is found again by its file number so it can be restored.
+- Administrator items: UAC starts `alpona __admin` once and the answer returns through a named pipe.
+- Built with the GNU target from a Mac or Linux, GPUI's shaders come from `vkd3d-compiler` (`GPUI_SHADERS_DIR`). CI uses Microsoft's tools.
+- Wine runs the tests but shows no GPUI window, not even an empty one, so the look on Windows is unseen.

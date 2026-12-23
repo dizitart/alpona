@@ -24,16 +24,8 @@ pub fn find(files: Vec<PathBuf>, cancel: &AtomicBool, read: &AtomicU64) -> Vec<G
         let Ok(m) = f.symlink_metadata() else {
             continue;
         };
-        #[cfg(unix)]
-        if !seen.insert((
-            std::os::unix::fs::MetadataExt::dev(&m),
-            std::os::unix::fs::MetadataExt::ino(&m),
-        )) {
+        if !crate::clean::identity(&f, &m).is_ok_and(|id| seen.insert(id)) {
             continue; // a hard link is the same file, not a duplicate
-        }
-        #[cfg(not(unix))]
-        if !seen.insert(f.clone()) {
-            continue;
         }
         if m.is_file() && m.len() > 0 {
             by_size.entry(m.len()).or_default().push(f);
@@ -111,12 +103,8 @@ fn hash_all(p: &Path, cancel: &AtomicBool, read: &AtomicU64) -> io::Result<blake
 /// Two different files with the same bytes. A link to the other file does not count.
 pub fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
     let (ma, mb) = (a.symlink_metadata()?, b.symlink_metadata()?);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if (ma.dev(), ma.ino()) == (mb.dev(), mb.ino()) {
-            return Ok(false);
-        }
+    if crate::clean::identity(a, &ma)? == crate::clean::identity(b, &mb)? {
+        return Ok(false);
     }
     if !ma.is_file() || !mb.is_file() || ma.len() != mb.len() {
         return Ok(false);
@@ -129,6 +117,8 @@ pub fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
 pub fn candidates(tree: &crate::scan::Tree, home: &Path) -> Vec<PathBuf> {
     const SKIP_DIRS: &[&str] = &[
         "Library",
+        "AppData",
+        "snap",
         "node_modules",
         "target",
         "build",

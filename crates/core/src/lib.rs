@@ -7,6 +7,8 @@ pub mod rules;
 pub mod scan;
 pub mod space;
 pub mod system;
+#[cfg(windows)]
+pub mod win;
 
 /// 1234567 -> "1.2 MB". Decimal units, as Finder shows them.
 pub fn human(bytes: u64) -> String {

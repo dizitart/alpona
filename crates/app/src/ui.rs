@@ -88,6 +88,20 @@ pub struct Big {
     pub used: i64,
 }
 
+const MAC: bool = cfg!(target_os = "macos");
+const WINDOWS: bool = cfg!(windows);
+/// What this system calls things.
+const TRASH: &str = if WINDOWS { "Recycle Bin" } else { "Trash" };
+const COMPUTER: &str = if MAC {
+    "Mac"
+} else if WINDOWS {
+    "PC"
+} else {
+    "computer"
+};
+
+/// Names an uninstall in `Ui::task`.
+const REMOVE: &str = "Uninstall";
 /// Names the purge job in `Ui::task`.
 const PURGE: &str = "Purgeable space";
 
@@ -135,6 +149,8 @@ pub struct Ui {
     apps: Load<Vec<Installed>>,
     icons: Vec<Option<Arc<Image>>>,
     app: Option<usize>,
+    /// The app that was just removed; `parts` then shows what it left behind.
+    gone: Option<Installed>,
     /// The app on show is running, so none of its files may be chosen.
     app_busy: bool,
     parts: Load<Vec<(Pick, u64)>>,
@@ -148,12 +164,7 @@ pub struct Ui {
 
 pub fn open() {
     gpui_platform::application().run(|cx: &mut App| {
-        cx.bind_keys([
-            KeyBinding::new("cmd-q", Quit, None),
-            KeyBinding::new("tab", NextStop, None),
-            KeyBinding::new("shift-tab", PrevStop, None),
-            KeyBinding::new("cmd-y", Look, None),
-        ]);
+        cx.bind_keys(keys());
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.set_menus([Menu::new("Alpona").items([MenuItem::action("Quit Alpona", Quit)])]);
         cx.on_window_closed(|cx, _| cx.quit()).detach();
@@ -164,9 +175,10 @@ pub fn open() {
                 window_min_size: Some(size(px(940.), px(620.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("Alpona".into()),
-                    appears_transparent: true,
+                    appears_transparent: MAC,
                     traffic_light_position: Some(point(px(16.), px(18.))),
                 }),
+                app_id: Some("alpona".into()),
                 ..Default::default()
             },
             |window, cx| {
@@ -181,11 +193,35 @@ pub fn open() {
     });
 }
 
+fn keys() -> [KeyBinding; 4] {
+    let (quit, look) = if MAC {
+        ("cmd-q", "cmd-y")
+    } else {
+        ("ctrl-q", "ctrl-y")
+    };
+    [
+        KeyBinding::new(quit, Quit, None),
+        KeyBinding::new("tab", NextStop, None),
+        KeyBinding::new("shift-tab", PrevStop, None),
+        KeyBinding::new(look, Look, None),
+    ]
+}
+
 fn reduced_motion() -> bool {
-    let out = std::process::Command::new("/usr/bin/defaults")
-        .args(["read", "com.apple.universalaccess", "reduceMotion"])
-        .output();
-    out.is_ok_and(|o| o.stdout.starts_with(b"1"))
+    #[cfg(windows)]
+    return alpona_core::win::reduced_motion();
+    #[cfg(unix)]
+    {
+        let (program, args, reduced): (_, &[&str], &[u8]) = if MAC {
+            let a = &["read", "com.apple.universalaccess", "reduceMotion"];
+            ("/usr/bin/defaults", a, b"1")
+        } else {
+            let a = &["get", "org.gnome.desktop.interface", "enable-animations"];
+            ("/usr/bin/gsettings", a, b"false")
+        };
+        let out = std::process::Command::new(program).args(args).output();
+        out.is_ok_and(|o| o.stdout.starts_with(reduced))
+    }
 }
 
 impl Ui {
@@ -234,6 +270,7 @@ impl Ui {
             apps: Load::None,
             icons: vec![],
             app: None,
+            gone: None,
             app_busy: false,
             parts: Load::None,
             startup: Load::None,
@@ -556,7 +593,9 @@ impl Ui {
         let answer = window.prompt(
             PromptLevel::Warning,
             &text,
-            Some("They do not go to the Trash and cannot be restored."),
+            Some(&format!(
+                "They do not go to the {TRASH} and cannot be restored."
+            )),
             &["Delete", "Cancel"],
             cx,
         );
@@ -682,11 +721,12 @@ impl Ui {
         if let Load::Ready(p) = &mut self.parts {
             p.retain(|p| !is_gone(&p.0.path));
         }
-        if let Load::Ready(a) = &self.apps
-            && a.iter().any(|a| is_gone(&a.path))
+        // On macOS the app itself was among the removed items; elsewhere `remove_app` notices.
+        if MAC
+            && let Load::Ready(a) = &self.apps
+            && let Some(app) = a.iter().find(|a| is_gone(&a.path)).cloned()
         {
-            (self.app, self.parts) = (None, Load::None);
-            self.load_apps(cx);
+            self.show_leftovers(app, cx);
         }
         self.history = history(&self.data.join("history.jsonl"));
         self.refresh_large();
@@ -724,7 +764,7 @@ impl Ui {
         let o = self.history[i].outcome.clone();
         self.note = Some(match restore(&o) {
             Ok(()) => format!("Restored {}", o.path.display()),
-            Err(e) => format!("Not restored: {e}. You can still find it in the Trash."),
+            Err(e) => format!("Not restored: {e}. You can still find it in the {TRASH}."),
         });
         cx.notify();
     }
@@ -887,11 +927,11 @@ impl Ui {
     fn open_app(&mut self, i: Option<usize>, cx: &mut Context<Self>) {
         let Load::Ready(all) = &self.apps else { return };
         let (all, home) = (all.clone(), self.home.clone());
-        (self.app, self.parts) = (i, Load::Busy);
+        (self.app, self.gone, self.parts) = (i, None, Load::Busy);
         self.later(
             cx,
             move || {
-                let busy = i.is_some_and(|i| system::Running::now().has(&all[i].id));
+                let busy = MAC && i.is_some_and(|i| system::Running::now().has(&all[i].id));
                 let picks = match i {
                     Some(i) => apps::uninstall(&all[i], &all, &home),
                     None => apps::orphans(&all, &home),
@@ -901,18 +941,118 @@ impl Ui {
                     .map(|p| (measure(&p.path).map_or(0, |m| m.size), p))
                     .map(|(s, p)| (p, s))
                     .collect();
-                let first = usize::from(i.is_some()); // the app itself stays on top
+                let first = usize::from(MAC && i.is_some()); // the app itself stays on top
                 v[first..].sort_by_key(|p| std::cmp::Reverse(p.1));
                 (v, busy)
             },
             move |ui, (v, busy), _| {
-                if ui.app == i {
+                if ui.app == i && ui.gone.is_none() {
                     ui.app_busy = busy;
                     ui.parts = Load::Ready(v);
                 }
             },
         );
         cx.notify();
+    }
+
+    /// After an app is gone: looks again for everything that belonged to it.
+    fn show_leftovers(&mut self, app: Installed, cx: &mut Context<Self>) {
+        let home = self.home.clone();
+        (self.app, self.app_busy, self.parts) = (None, false, Load::Busy);
+        self.gone = Some(app.clone());
+        self.load_apps(cx);
+        let id = app.id.clone();
+        self.later(
+            cx,
+            move || {
+                let all = apps::installed(&home);
+                let mut v: Vec<(Pick, u64)> = apps::leftovers(&app, &all, &home, true)
+                    .into_iter()
+                    .filter(|p| p.path.symlink_metadata().is_ok())
+                    .map(|p| (measure(&p.path).map_or(0, |m| m.size), p))
+                    .map(|(s, p)| (p, s))
+                    .collect();
+                v.sort_by_key(|p| std::cmp::Reverse(p.1));
+                v
+            },
+            move |ui, v, _| {
+                if ui.gone.as_ref().is_some_and(|g| g.id == id) {
+                    ui.parts = Load::Ready(v);
+                }
+            },
+        );
+        cx.notify();
+    }
+
+    /// Linux and Windows: the system's own uninstaller, after showing what it would take.
+    fn remove_app(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(app) = self.apps.get().and_then(|a| a.get(i)).cloned() else {
+            return;
+        };
+        let Some(r) = app.remover.clone() else { return };
+        let look = {
+            let r = r.clone();
+            cx.background_spawn(async move { apps::preview(&r) })
+        };
+        let dry = self.dry;
+        self.task = Some((REMOVE, Load::Busy));
+        cx.notify();
+        cx.spawn_in(window, async move |ui, cx| {
+            let text: String = look.await.chars().take(900).collect();
+            let sure = !dry && {
+                let answer = ui.update_in(cx, |_, window, cx| {
+                    window.prompt(
+                        PromptLevel::Warning,
+                        &format!("Uninstall {}?", app.name),
+                        Some(if text.is_empty() {
+                            "Its own uninstaller does the work. Afterwards you see what it left behind."
+                        } else {
+                            &text
+                        }),
+                        &["Uninstall", "Cancel"],
+                        cx,
+                    )
+                });
+                match answer {
+                    Ok(a) => a.await == Ok(0),
+                    Err(_) => false,
+                }
+            };
+            if !sure {
+                let said = dry.then(|| {
+                    let line = format!("Dry run. Would run: {}", r.run.join(" "));
+                    Load::Ready(Ok([line, text].join("\n").trim().to_owned()))
+                });
+                return ui.update(cx, |ui, cx| {
+                    ui.task = said.map(|s| (REMOVE, s));
+                    cx.notify();
+                });
+            }
+            let (home, id, version) = (ui.read_with(cx, |ui, _| ui.home.clone())?, app.id.clone(), app.version.clone());
+            let (result, still) = cx
+                .background_spawn(async move {
+                    let result = apps::run_remover(&r.run);
+                    let still = apps::installed(&home).iter().any(|a| a.id == id && a.version == version);
+                    (result, still)
+                })
+                .await;
+            ui.update(cx, |ui, cx| {
+                match (result, still) {
+                    (_, false) => {
+                        ui.task = None;
+                        ui.show_leftovers(app, cx);
+                    }
+                    (Err(e), _) => ui.task = Some((REMOVE, Load::Ready(Err(e)))),
+                    // Many Windows uninstallers go on in a second program.
+                    (Ok(_), true) => {
+                        let e = "It is still installed. If its uninstaller is open, finish there, then press Uninstall again.";
+                        ui.task = Some((REMOVE, Load::Ready(Err(e.into()))));
+                    }
+                }
+                cx.notify();
+            })
+        })
+        .detach();
     }
 
     fn load_startup(&mut self, cx: &mut Context<Self>) {
@@ -949,7 +1089,8 @@ impl Ui {
             ));
             return cx.notify();
         }
-        self.work(t.name, move || system::run_task(&t), cx);
+        let dir = self.data.clone();
+        self.work(t.name, move || system::run_task(&t, &dir), cx);
     }
 
     /// Reads purgeable space, snapshots and system volumes. Changes nothing.
@@ -1049,7 +1190,7 @@ impl Ui {
 
     fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &e.keystroke;
-        if k.modifiers.platform {
+        if k.modifiers.secondary(cx) {
             match k.key.as_str() {
                 "r" => self.start_review(cx),
                 "f" => {

@@ -63,8 +63,14 @@ pub fn builtin() -> Vec<Rule> {
     struct File {
         rule: Vec<Rule>,
     }
-    // ponytail: Windows and Linux rule files come with M9 and M10.
-    toml::from_str::<File>(include_str!("../../../rules/macos.toml"))
+    const RULES: &str = if cfg!(windows) {
+        include_str!("../../../rules/windows.toml")
+    } else if cfg!(target_os = "macos") {
+        include_str!("../../../rules/macos.toml")
+    } else {
+        include_str!("../../../rules/linux.toml")
+    };
+    toml::from_str::<File>(RULES)
         .expect("built-in rules are valid")
         .rule
 }
@@ -81,15 +87,34 @@ fn wild(pat: &str, name: &str) -> bool {
     }
 }
 
+/// Where a pattern that starts with `/` begins.
+fn system_root() -> PathBuf {
+    if cfg!(windows) {
+        let drive = std::env::var("SystemDrive").unwrap_or("C:".into());
+        PathBuf::from(drive + "\\")
+    } else {
+        "/".into()
+    }
+}
+
 fn expand(pattern: &str, home: &Path) -> Vec<PathBuf> {
     #[cfg(unix)]
     let pattern = pattern.replace("{uid}", &unsafe { libc::getuid() }.to_string());
     let (mut at, rest) = match pattern.strip_prefix("~/") {
         Some(r) => (vec![home.to_owned()], r.to_owned()),
-        None => (
-            vec![PathBuf::from("/")],
-            pattern.trim_start_matches('/').to_owned(),
-        ),
+        None => match pattern.strip_prefix("{disks}/") {
+            Some(r) => (
+                crate::system::volumes()
+                    .into_iter()
+                    .map(|v| v.path)
+                    .collect(),
+                r.to_owned(),
+            ),
+            None => (
+                vec![system_root()],
+                pattern.trim_start_matches('/').to_owned(),
+            ),
+        },
     };
     for part in rest.split('/') {
         at = at
@@ -133,7 +158,11 @@ pub fn find(rules: Vec<Rule>, home: &Path, running: &Running) -> Vec<Found> {
                     .any(|c| wild(s, &c.as_os_str().to_string_lossy()))
             });
             // `.DS_Store` and lock files only hold Finder and tool state.
-            if skipped || name == ".DS_Store" || protected(&p, home).is_some() {
+            if skipped
+                || name == ".DS_Store"
+                || name == "desktop.ini"
+                || protected(&p, home).is_some()
+            {
                 continue;
             }
             // Claimed by an earlier, more specific rule, or contains something that is.
@@ -200,6 +229,13 @@ pub fn projects(scan: &Scan, home: &Path) -> Option<Found> {
                 Some(_) => {}
                 None if [
                     "Library",
+                    "AppData",
+                    "Windows",
+                    "Program Files",
+                    "Program Files (x86)",
+                    "$Recycle.Bin",
+                    ".cache",
+                    ".local",
                     ".Trash",
                     ".npm",
                     ".cargo",
@@ -262,20 +298,14 @@ mod tests {
         );
     }
 
-    /// Every rule: matches what it says, and leaves the neighbours alone.
-    #[test]
-    fn rules_match_only_their_targets() {
-        let tmp = std::env::temp_dir()
-            .canonicalize()
-            .unwrap()
-            .join(format!("alpona-rules-{}", std::process::id()));
-        let home = tmp.join("home");
-        let put = |p: &str| {
-            let p = home.join(p);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(&p, vec![1; 8192]).unwrap();
-        };
-        let hit = [
+    /// (rule, path it must find), paths no rule may find
+    type Fixture = (
+        &'static [(&'static str, &'static str)],
+        &'static [&'static str],
+    );
+    #[cfg(target_os = "macos")]
+    const FIXTURE: Fixture = (
+        &[
             ("chrome-cache", "Library/Caches/Google/Chrome/x"),
             ("app-cache", "Library/Caches/org.example.app/x"),
             (
@@ -297,8 +327,8 @@ mod tests {
                 "Library/Application Support/Google/Chrome/Default/History",
             ),
             ("safari-privacy", "Library/Safari/History.db"),
-        ];
-        let miss = [
+        ],
+        &[
             "Documents/thesis.txt",
             "Downloads/new.dmg",
             "Library/Caches/com.apple.bird/x",
@@ -312,7 +342,95 @@ mod tests {
             ".cargo/bin/tool",
             ".cargo/credentials.toml",
             ".ssh/id",
-        ];
+        ],
+    );
+    #[cfg(target_os = "linux")]
+    const FIXTURE: Fixture = (
+        &[
+            ("chrome-cache", ".cache/google-chrome/x"),
+            ("trash", ".local/share/Trash/files/old.txt"),
+            ("trash", ".local/share/Trash/info/old.txt.trashinfo"),
+            ("cargo-cache", ".cargo/registry/src/idx/x"),
+            ("ai-models", ".cache/huggingface/x"),
+            ("app-cache", ".cache/thing/x"),
+            ("thumbnails", ".cache/thumbnails/large/x"),
+            ("flatpak-cache", ".var/app/org.example.App/cache/x"),
+            ("chrome-privacy", ".config/google-chrome/Default/History"),
+        ],
+        &[
+            "Documents/thesis.txt",
+            "Downloads/new.deb",
+            ".config/google-chrome/Default/Bookmarks",
+            ".config/google-chrome/Default/Login Data",
+            ".local/share/thing/x",
+            ".local/share/keyrings/login.keyring",
+            ".var/app/org.example.App/data/x",
+            ".var/app/org.example.App/config/x",
+            ".mozilla/firefox/p/logins.json",
+            ".cargo/bin/tool",
+            ".cargo/credentials.toml",
+            ".ssh/id",
+        ],
+    );
+    #[cfg(windows)]
+    const FIXTURE: Fixture = (
+        &[
+            (
+                "chrome-cache",
+                "AppData/Local/Google/Chrome/User Data/Default/Cache/x",
+            ),
+            (
+                "edge-cache",
+                "AppData/Local/Microsoft/Edge/User Data/Default/Code Cache/x",
+            ),
+            (
+                "firefox-cache",
+                "AppData/Local/Mozilla/Firefox/Profiles/a.default/cache2/x",
+            ),
+            (
+                "thumbnails",
+                "AppData/Local/Microsoft/Windows/Explorer/thumbcache_96.db",
+            ),
+            ("electron-cache", "AppData/Roaming/Slack/Cache/x"),
+            ("crash-reports", "AppData/Local/CrashDumps/a.dmp"),
+            ("cargo-cache", ".cargo/registry/src/idx/x"),
+            ("ai-models", ".cache/huggingface/x"),
+            ("tool-cache", ".cache/thing/x"),
+            (
+                "chrome-privacy",
+                "AppData/Local/Google/Chrome/User Data/Default/History",
+            ),
+        ],
+        &[
+            "Documents/thesis.txt",
+            "Downloads/new.msi",
+            "AppData/Local/Temp/today.tmp",
+            "AppData/Local/Google/Chrome/User Data/Default/Bookmarks",
+            "AppData/Local/Google/Chrome/User Data/Default/Login Data",
+            "AppData/Roaming/Mozilla/Firefox/Profiles/a.default/logins.json",
+            "AppData/Roaming/Slack/storage/x",
+            "AppData/Roaming/Microsoft/Protect/x",
+            "AppData/Local/Packages/App/LocalState/x",
+            "NTUSER.DAT",
+            ".cargo/bin/tool",
+            ".cargo/credentials.toml",
+            ".ssh/id",
+        ],
+    );
+
+    /// Every rule: matches what it says, and leaves the neighbours alone.
+    #[test]
+    fn rules_match_only_their_targets() {
+        let tmp = crate::clean::resolve(&std::env::temp_dir())
+            .unwrap()
+            .join(format!("alpona-rules-{}", std::process::id()));
+        let home = tmp.join("home");
+        let put = |p: &str| {
+            let p = home.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, vec![1; 8192]).unwrap();
+        };
+        let (hit, miss) = FIXTURE;
         hit.iter().for_each(|h| put(h.1));
         miss.iter().for_each(|m| put(m));
         let rules = builtin().into_iter().map(|mut r| {
@@ -320,7 +438,7 @@ mod tests {
             r
         });
         let found = find(rules.collect(), &home, &Running::default());
-        for (id, p) in hit {
+        for &(id, p) in hit {
             let f = found
                 .iter()
                 .find(|f| f.rule.id == id)
@@ -339,6 +457,22 @@ mod tests {
                 );
             }
         }
+        // The rules of every system can be read, and none is a bare folder of the user's.
+        for text in [
+            include_str!("../../../rules/macos.toml"),
+            include_str!("../../../rules/linux.toml"),
+            include_str!("../../../rules/windows.toml"),
+        ] {
+            let t: toml::Table = toml::from_str(text).unwrap();
+            for r in t["rule"].as_array().unwrap() {
+                let r: Rule = r.clone().try_into().unwrap();
+                assert!(
+                    r.paths.iter().all(|p| p.matches('/').count() > 1),
+                    "{}",
+                    r.id
+                );
+            }
+        }
         // A running browser protects its cache.
         let found = find(
             vec![
@@ -348,7 +482,11 @@ mod tests {
                     .unwrap(),
             ],
             &home,
-            &Running::of(&["Google Chrome"]),
+            &Running::of(&[if cfg!(target_os = "macos") {
+                "Google Chrome"
+            } else {
+                "chrome"
+            }]),
         );
         assert!(found[0].busy.is_some() && found[0].picks().is_empty());
         std::fs::remove_dir_all(&tmp).unwrap();

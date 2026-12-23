@@ -1,0 +1,163 @@
+# Cleanup rules for Linux. The first rule that matches a path owns it. The fields are explained in macos.toml.
+
+[[rule]]
+id = "trash"
+group = "Trash"
+name = "Items in the Trash"
+why = "You already threw these away. Emptying the Trash is permanent."
+level = "review"
+paths = ["~/.local/share/Trash/files/*", "~/.local/share/Trash/info/*", "{disks}/.Trash-{uid}/files/*", "{disks}/.Trash-{uid}/info/*"]
+
+[[rule]]
+id = "chrome-cache"
+group = "Browser caches"
+name = "Chrome and Chromium cache"
+why = "Copies of web pages. Chrome downloads them again when needed."
+level = "safe"
+app = "chrome"
+paths = ["~/.cache/google-chrome*", "~/.cache/chromium", "~/snap/chromium/common/.cache"]
+
+[[rule]]
+id = "firefox-cache"
+group = "Browser caches"
+name = "Firefox cache"
+why = "Copies of web pages. Firefox downloads them again when needed."
+level = "safe"
+app = "firefox"
+paths = ["~/.cache/mozilla", "~/snap/firefox/common/.cache"]
+
+[[rule]]
+id = "edge-cache"
+group = "Browser caches"
+name = "Edge cache"
+why = "Copies of web pages. Edge downloads them again when needed."
+level = "safe"
+app = "msedge"
+paths = ["~/.cache/microsoft-edge*"]
+
+[[rule]]
+id = "brave-cache"
+group = "Browser caches"
+name = "Brave cache"
+why = "Copies of web pages. Brave downloads them again when needed."
+level = "safe"
+app = "brave"
+paths = ["~/.cache/BraveSoftware"]
+
+[[rule]]
+id = "thumbnails"
+group = "App caches"
+name = "Picture previews"
+why = "Small previews of your pictures and videos. The file manager makes them again."
+level = "safe"
+paths = ["~/.cache/thumbnails"]
+
+[[rule]]
+id = "flatpak-cache"
+group = "App caches"
+name = "Flatpak app caches"
+why = "Temporary copies that apps make to start faster. Each app rebuilds its own."
+level = "safe"
+paths = ["~/.var/app/*/cache"]
+
+[[rule]]
+id = "js-cache"
+group = "Developer files"
+name = "npm, Yarn and pnpm caches"
+why = "Package downloads. They are fetched again on the next install."
+level = "safe"
+paths = ["~/.npm/_cacache", "~/.cache/yarn", "~/.cache/pnpm", "~/.cache/node-gyp", "~/.cache/typescript"]
+
+[[rule]]
+id = "python-cache"
+group = "Developer files"
+name = "pip and uv caches"
+why = "Package downloads. They are fetched again on the next install."
+level = "safe"
+paths = ["~/.cache/pip", "~/.cache/uv"]
+
+[[rule]]
+id = "cargo-cache"
+group = "Developer files"
+name = "Cargo downloads"
+why = "Crate sources. Cargo downloads them again on the next build."
+level = "safe"
+app = "cargo"
+paths = ["~/.cargo/registry/cache/*", "~/.cargo/registry/src/*"]
+
+[[rule]]
+id = "jvm-cache"
+group = "Developer files"
+name = "Gradle and Go caches"
+why = "Build results and downloads. The next build is slower while they are rebuilt."
+level = "review"
+app = "java"
+paths = ["~/.gradle/caches/*", "~/.cache/go-build"]
+
+[[rule]]
+id = "test-browsers"
+group = "Developer files"
+name = "Test browsers"
+why = "Browsers that Playwright, Puppeteer or Cypress downloaded. Large to fetch again."
+level = "review"
+paths = ["~/.cache/ms-playwright*", "~/.cache/puppeteer", "~/.cache/Cypress"]
+
+[[rule]]
+id = "ai-models"
+group = "Developer files"
+name = "Downloaded AI models"
+why = "Models from Hugging Face and similar. Very large to download again."
+level = "careful"
+paths = ["~/.cache/huggingface", "~/.cache/torch", "~/.cache/whisper"]
+
+[[rule]]
+id = "app-cache"
+group = "App caches"
+name = "Other caches"
+why = "Caches that programs keep in ~/.cache. Each program rebuilds its own."
+level = "review"
+paths = ["~/.cache/*"]
+
+[[rule]]
+id = "logs"
+group = "Logs"
+name = "System logs"
+why = "Old records of the system and its services. Useful only when you are looking into a problem."
+level = "review"
+days = 7
+paths = ["/var/log/*.gz", "/var/log/*.old", "/var/log/*.1", "/var/log/*/*.gz", "/var/crash/*"]
+
+[[rule]]
+id = "package-cache"
+group = "App caches"
+name = "Downloaded packages"
+why = "Installers that the package manager has already used."
+level = "safe"
+paths = ["/var/cache/apt/archives/*.deb", "/var/cache/pacman/pkg/*.pkg.tar.*"]
+
+[[rule]]
+id = "installers"
+group = "Downloads"
+name = "Old installers"
+why = "Installer files in Downloads, older than two weeks. The apps are normally installed already."
+level = "review"
+days = 14
+paths = ["~/Downloads/*.deb", "~/Downloads/*.rpm", "~/Downloads/*.AppImage", "~/Downloads/*.flatpakref", "~/Downloads/*.iso"]
+
+[[rule]]
+id = "old-downloads"
+group = "Downloads"
+name = "Downloads older than six months"
+why = "You may still want these. Look through them first."
+level = "careful"
+days = 180
+paths = ["~/Downloads/*"]
+
+[[rule]]
+id = "chrome-privacy"
+group = "Privacy"
+name = "Chrome history and cookies"
+why = "Clears browsing history and signs you out of websites."
+level = "careful"
+app = "chrome"
+paths = ["~/.config/google-chrome/*/History", "~/.config/google-chrome/*/Cookies", "~/.config/google-chrome/*/Network/Cookies"]

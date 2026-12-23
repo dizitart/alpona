@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Alpona
+Comment=See where disk space went and clean it safely
+Exec=alpona
+Icon=alpona
+Terminal=false
+Categories=System;Filesystem;
+Keywords=disk;space;clean;cache;duplicates;
+StartupWMClass=alpona

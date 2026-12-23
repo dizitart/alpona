@@ -70,6 +70,8 @@ pub struct Item {
     pub keep: Option<PathBuf>,
     dev: u64,
     ino: u64,
+    #[serde(default)]
+    stamp: i64,
     is_dir: bool,
 }
 
@@ -139,6 +141,11 @@ const DEEP: &[&str] = &[
     "/library/opendirectory",
     "/library/filesystems",
     "/library/trial",
+    "/run/systemd",
+    "/run/user",
+    "/var/lib",
+    "/nix",
+    "/lost+found",
 ];
 /// These themselves may not go, but things inside them may.
 const SELF: &[&str] = &[
@@ -165,6 +172,13 @@ const SELF: &[&str] = &[
     "/root",
     "/mnt",
     "/media",
+    "/run",
+    "/run/media",
+    "/srv",
+    "/snap",
+    "/var/cache",
+    "/var/log",
+    "/var/tmp",
 ];
 const HOME_DEEP: &[&str] = &[
     ".ssh",
@@ -181,7 +195,11 @@ const HOME_DEEP: &[&str] = &[
     "library/identityservices",
     "library/application support/com.apple.tcc",
     ".local/share/keyrings",
+    ".local/share/kwalletd",
     ".local/share/alpona",
+    ".config/1password",
+    ".config/bitwarden",
+    ".pki",
 ];
 const HOME_SELF: &[&str] = &[
     "",
@@ -202,6 +220,18 @@ const HOME_SELF: &[&str] = &[
     "library/mobile documents",
     "library/mobile documents/com~apple~clouddocs",
     "library/cloudstorage",
+    "videos",
+    "templates",
+    "snap",
+    ".var",
+    ".var/app",
+    ".config/autostart",
+    ".local/bin",
+    ".local/state",
+    ".local/share/applications",
+    ".local/share/trash",
+    ".local/share/trash/files",
+    ".local/share/trash/info",
 ];
 
 fn is_or_inside(p: &str, root: &str) -> bool {
@@ -209,8 +239,188 @@ fn is_or_inside(p: &str, root: &str) -> bool {
         || (p.starts_with(root) && (root == "/" || p.as_bytes().get(root.len()) == Some(&b'/')))
 }
 
+/// The same three lists for Windows. Written without the drive letter: they hold on every drive.
+const WIN_DEEP: &[&str] = &[
+    "/windows",
+    "/windows.old", // removed through Windows itself, which keeps the way back
+    "/boot",
+    "/efi",
+    "/recovery",
+    "/system volume information",
+    "/$winreagent",
+    "/bootmgr",
+    "/bootnxt",
+    "/pagefile.sys",
+    "/hiberfil.sys",
+    "/swapfile.sys",
+    "/program files/windowsapps",
+    "/program files/windows defender",
+    "/program files/windows nt",
+    "/program files/common files",
+    "/program files (x86)/common files",
+    "/programdata/microsoft",
+    "/programdata/package cache",
+    "/programdata/ssh",
+    "/programdata/packages",
+];
+/// Junk inside the folders above: its content may go, the folder itself may not.
+const WIN_OPEN: &[&str] = &[
+    "/windows/temp",
+    "/windows/logs",
+    "/windows/minidump",
+    "/windows/softwaredistribution/download",
+    "/programdata/microsoft/windows/wer/reportarchive",
+    "/programdata/microsoft/windows/wer/reportqueue",
+    "/programdata/microsoft/windows/start menu/programs",
+];
+const WIN_SELF: &[&str] = &[
+    "/",
+    "/users",
+    "/users/public",
+    "/program files",
+    "/program files (x86)",
+    "/programdata",
+    "/$recycle.bin",
+    "/perflogs",
+];
+const WIN_HOME_DEEP: &[&str] = &[
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".azure",
+    ".kube",
+    ".docker/config.json",
+    "appdata/local/alpona",
+    "appdata/local/1password",
+    "appdata/local/microsoft/credentials",
+    "appdata/local/microsoft/vault",
+    "appdata/local/microsoft/identitycache",
+    "appdata/local/microsoft/tokenbroker",
+    "appdata/local/microsoft/windowsapps",
+    "appdata/local/microsoft/windows/usrclass.dat",
+    "appdata/roaming/bitwarden",
+    "appdata/roaming/microsoft/credentials",
+    "appdata/roaming/microsoft/crypto",
+    "appdata/roaming/microsoft/protect",
+    "appdata/roaming/microsoft/systemcertificates",
+    "appdata/roaming/microsoft/vault",
+];
+const WIN_HOME_SELF: &[&str] = &[
+    "",
+    "desktop",
+    "documents",
+    "downloads",
+    "music",
+    "pictures",
+    "videos",
+    "movies",
+    "favorites",
+    "links",
+    "contacts",
+    "saved games",
+    "searches",
+    "appdata",
+    "appdata/local",
+    "appdata/local/microsoft",
+    "appdata/local/microsoft/windows",
+    "appdata/local/packages",
+    "appdata/local/programs",
+    "appdata/local/temp",
+    "appdata/locallow",
+    "appdata/roaming",
+    "appdata/roaming/microsoft",
+    "appdata/roaming/microsoft/windows/start menu/programs",
+    "appdata/roaming/microsoft/windows/start menu/programs/startup",
+];
+
+/// [`protected`] for Windows paths. Plain text work, so it is tested on every system.
+pub fn protected_windows(path: &str, home: &str) -> Option<&'static str> {
+    let low = |s: &str| {
+        let s = s.replace('\\', "/").to_lowercase();
+        s.trim_end_matches('/').to_owned()
+    };
+    // (drive, path below it)
+    let cut = |s: &str| -> Option<(char, String)> {
+        let mut c = s.chars();
+        let (drive, colon) = (c.next()?, c.next()?);
+        let rest = c.as_str();
+        (drive.is_ascii_alphabetic() && colon == ':' && (rest.is_empty() || rest.starts_with('/')))
+            .then(|| {
+                (
+                    drive,
+                    if rest.is_empty() {
+                        "/".into()
+                    } else {
+                        rest.to_owned()
+                    },
+                )
+            })
+    };
+    let Some((drive, p)) = cut(&low(path)) else {
+        return Some("Only items on this computer's own drives can be removed");
+    };
+    // Windows drops a dot or space at the end and reads ":" as a stream: the name would mean another item.
+    if p.split('/').skip(1).any(|c| {
+        c == ".."
+            || c.contains(':')
+            || c.ends_with('.')
+            || c.ends_with(' ')
+            || c.is_empty() && p != "/"
+    }) {
+        return Some("The path is not absolute");
+    }
+    let holds = |root: &str| is_or_inside(root, &p);
+    let open = WIN_OPEN.iter().any(|d| is_or_inside(&p, d) && p != *d);
+    if !open && WIN_DEEP.iter().any(|d| is_or_inside(&p, d) || holds(d)) {
+        return Some("Windows needs this");
+    }
+    if WIN_SELF.iter().any(|d| holds(d)) {
+        return Some("This is a standard system folder; choose items inside it");
+    }
+    let parent = p.rsplit_once('/').map_or("", |x| x.0);
+    if parent == "/users" {
+        return Some("This is a whole home folder or disk");
+    }
+    if parent == "/$recycle.bin" {
+        return Some("This is a whole Recycle Bin; choose items inside it");
+    }
+    // Registry files of a user, on any drive and for any user.
+    if p.starts_with("/users/")
+        && p.split('/')
+            .nth(3)
+            .is_some_and(|f| f.starts_with("ntuser."))
+    {
+        return Some("Windows needs this");
+    }
+    if let Some((home_drive, home)) = cut(&low(home))
+        && home_drive == drive
+    {
+        if WIN_HOME_DEEP.iter().any(|d| {
+            let d = format!("{home}/{d}");
+            is_or_inside(&p, &d) || holds(&d)
+        }) {
+            return Some("Passwords, keys or accounts are stored here");
+        }
+        let direct = parent == home;
+        let name = p.rsplit('/').next().unwrap_or("");
+        if direct && name.starts_with("onedrive")
+            || WIN_HOME_SELF
+                .iter()
+                .any(|d| holds(format!("{home}/{d}").trim_end_matches('/')))
+        {
+            return Some("This is one of your main folders; choose items inside it");
+        }
+    }
+    None
+}
+
 /// Why `path` must not be touched, or `None`. `path` must be absolute, with links resolved.
 pub fn protected(path: &Path, home: &Path) -> Option<&'static str> {
+    if cfg!(windows) {
+        let me = std::env::current_exe().is_ok_and(|e| e.starts_with(path));
+        return protected_windows(&path.to_string_lossy(), &home.to_string_lossy())
+            .or(me.then_some("This is Alpona itself"));
+    }
     if !path.is_absolute()
         || path
             .components()
@@ -385,14 +595,51 @@ fn modified(m: &std::fs::Metadata) -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
+/// What makes a file this file: disk and file number.
 #[cfg(unix)]
-fn identity(m: &std::fs::Metadata) -> (u64, u64) {
+pub(crate) fn identity(_: &Path, m: &std::fs::Metadata) -> io::Result<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
-    (m.dev(), m.ino())
+    Ok((m.dev(), m.ino()))
 }
-#[cfg(not(unix))]
-fn identity(_: &std::fs::Metadata) -> (u64, u64) {
-    (0, 0)
+#[cfg(windows)]
+pub(crate) fn identity(path: &Path, _: &std::fs::Metadata) -> io::Result<(u64, u64)> {
+    crate::win::identity(path)
+}
+
+/// Linux gives the number of a deleted file to the next new one, so there the time of the last
+/// change to the file's record counts too. Other systems do not reuse numbers.
+#[cfg(target_os = "linux")]
+fn stamp(m: &std::fs::Metadata) -> i64 {
+    use std::os::unix::fs::MetadataExt;
+    m.ctime() * 1_000_000_000 + m.ctime_nsec()
+}
+#[cfg(not(target_os = "linux"))]
+fn stamp(_: &std::fs::Metadata) -> i64 {
+    0
+}
+
+/// A mounted disk is not an item: removing it would empty the disk.
+#[cfg(unix)]
+fn mounted(path: &Path, m: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    m.is_dir()
+        && path
+            .parent()
+            .and_then(|p| p.metadata().ok())
+            .is_some_and(|p| p.dev() != m.dev())
+}
+#[cfg(windows)]
+fn mounted(_: &Path, _: &std::fs::Metadata) -> bool {
+    false // a mounted disk is a kind of link here, and links are never entered
+}
+
+#[cfg(unix)]
+fn needs_admin(path: &Path, meta: &std::fs::Metadata) -> bool {
+    !writable(path.parent().unwrap_or(path)) || (meta.is_dir() && !writable(path))
+}
+#[cfg(windows)]
+fn needs_admin(path: &Path, _: &std::fs::Metadata) -> bool {
+    crate::win::needs_admin(path)
 }
 
 #[cfg(unix)]
@@ -401,20 +648,31 @@ fn writable(path: &Path) -> bool {
     std::ffi::CString::new(path.as_os_str().as_bytes())
         .is_ok_and(|c| unsafe { libc::access(c.as_ptr(), libc::W_OK) == 0 })
 }
-#[cfg(not(unix))]
-fn writable(_: &Path) -> bool {
-    true
-}
 
 fn in_trash(path: &Path) -> bool {
-    path.components()
-        .any(|c| c.as_os_str() == ".Trash" || c.as_os_str() == ".Trashes")
+    path.components().any(|c| {
+        let c = c.as_os_str().to_string_lossy();
+        c == ".Trash"
+            || c == ".Trashes"
+            || c.starts_with(".Trash-")
+            || c.eq_ignore_ascii_case("$Recycle.Bin")
+    }) || path
+        .ancestors()
+        .any(|a| a.ends_with(".local/share/Trash/files") || a.ends_with(".local/share/Trash/info"))
 }
 
 // ---------------------------------------------------------------- planning
 
 /// Resolves links in the parent but not in the last part: a chosen link means the link itself.
-fn resolve(path: &Path) -> io::Result<PathBuf> {
+#[cfg(windows)]
+pub(crate) fn resolve(path: &Path) -> io::Result<PathBuf> {
+    if !path.is_absolute() {
+        return Err(io::Error::other("The path is not absolute"));
+    }
+    crate::win::real(path, false) // also turns short names such as PROGRA~1 into the real one
+}
+#[cfg(unix)]
+pub(crate) fn resolve(path: &Path) -> io::Result<PathBuf> {
     match (path.parent(), path.file_name()) {
         (Some(parent), Some(name)) if path.is_absolute() => {
             Ok(std::fs::canonicalize(parent)?.join(name))
@@ -472,17 +730,21 @@ impl Plan {
                     Ok(m) => m,
                     Err(e) => return fail(e.to_string()),
                 };
-                let (dev, ino) = identity(&meta);
-                let parent = p.path.parent().unwrap_or(&p.path);
+                if mounted(&p.path, &meta) {
+                    return fail("This is a whole disk; choose items inside it".into());
+                }
+                let (dev, ino) = match identity(&p.path, &meta) {
+                    Ok(i) => i,
+                    Err(e) => return fail(e.to_string()),
+                };
                 Ok(Item {
                     action: if in_trash(&p.path) {
                         Action::Delete
                     } else {
                         action
                     },
-                    needs_admin: !writable(parent)
-                        || (meta.is_dir() && !writable(&p.path))
-                        || measure.partial,
+                    needs_admin: needs_admin(&p.path, &meta) || measure.partial,
+                    stamp: stamp(&meta),
                     is_dir: meta.is_dir(),
                     measure,
                     dev,
@@ -621,7 +883,8 @@ fn check(item: &Item, home: &Path, admin: bool) -> Result<(), String> {
         return Err(why.into());
     }
     let meta = std::fs::symlink_metadata(&item.path).map_err(|_| "No longer there".to_string())?;
-    if identity(&meta) != (item.dev, item.ino) || meta.is_dir() != item.is_dir {
+    let id = identity(&item.path, &meta).map_err(|e| e.to_string())?;
+    if id != (item.dev, item.ino) || meta.is_dir() != item.is_dir || stamp(&meta) != item.stamp {
         return Err(changed());
     }
     if item.needs_admin && !admin {
@@ -645,18 +908,21 @@ fn check(item: &Item, home: &Path, admin: bool) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(unix))]
-fn act(_: &Item, _: &Path, _: bool) -> io::Result<Option<PathBuf>> {
-    // ponytail: refuses on Windows until M9 gives items a real file identity to check.
-    Err(io::Error::other(
-        "Cleaning is not available on this system yet",
-    ))
+#[cfg(windows)]
+fn act(item: &Item, _: &Path, _: bool) -> io::Result<Option<PathBuf>> {
+    use crate::win;
+    let id = (item.dev, item.ino);
+    match item.action {
+        Action::Delete => win::remove(&item.path, id).map(|()| None),
+        Action::Trash => win::recycle(&item.path, id),
+    }
 }
 
 #[cfg(unix)]
 fn act(item: &Item, home: &Path, admin: bool) -> io::Result<Option<PathBuf>> {
     match item.action {
         Action::Delete => fd::remove(&item.path, item.dev, item.ino).map(|_| None),
+        #[cfg(target_os = "macos")]
         Action::Trash if admin => {
             // Root's own Trash is invisible to the user, so move into theirs.
             let name = item.path.file_name().unwrap_or_default();
@@ -671,11 +937,17 @@ fn act(item: &Item, home: &Path, admin: bool) -> io::Result<Option<PathBuf>> {
             fd::rename_new(&item.path, &to)?;
             Ok(Some(to))
         }
+        #[cfg(not(target_os = "macos"))]
+        Action::Trash => {
+            let _ = admin; // the same for both: the Trash of the user, not of root
+            fd::trash(&item.path, home, (item.dev, item.ino)).map(Some)
+        }
+        #[cfg(target_os = "macos")]
         Action::Trash => {
             let to = trash(&item.path)?;
             // The system call takes a path, so confirm that the reviewed item is what moved.
             if let Some(to) = &to
-                && identity(&to.symlink_metadata()?) != (item.dev, item.ino)
+                && identity(to, &to.symlink_metadata()?)? != (item.dev, item.ino)
             {
                 fd::rename_new(to, &item.path)?;
                 return Err(io::Error::other("Changed while moving; it was put back"));
@@ -697,27 +969,32 @@ fn trash(path: &Path) -> io::Result<Option<PathBuf>> {
     Ok(to.and_then(|u| u.to_file_path()))
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
-fn trash(_: &Path) -> io::Result<Option<PathBuf>> {
-    // ponytail: freedesktop Trash comes with M10.
-    Err(io::Error::other(
-        "The Trash is not supported on this system yet",
-    ))
-}
-
 /// Puts a trashed item back. Never overwrites.
 pub fn restore(o: &Outcome) -> io::Result<()> {
     let from = o
         .trashed_to
         .as_ref()
         .ok_or_else(|| io::Error::other("This item was not moved to the Trash"))?;
-    #[cfg(unix)]
+    #[cfg(windows)]
+    {
+        crate::win::rename_new(from, &o.path)?;
+        // `$Rxyz` is the item, `$Ixyz` its note for the bin.
+        let note = from
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_prefix("$R"))
+            .map(|n| from.with_file_name(format!("$I{n}")));
+        if let Some(n) = note
+            && let Ok(id) = crate::win::identity(&n)
+        {
+            let _ = crate::win::remove(&n, id); // a note without its item is harmless
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
     return fd::rename_new(from, &o.path);
-    #[cfg(not(unix))]
-    Err(io::Error::other(format!(
-        "Cannot restore {} on this system yet",
-        from.display()
-    )))
+    #[cfg(not(any(windows, target_os = "macos")))]
+    fd::untrash(from, &o.path)
 }
 
 /// Finished removals, newest first.
@@ -735,6 +1012,8 @@ pub fn history(log: &Path) -> Vec<Record> {
 /// Removal relative to open folder handles, so that a swapped link cannot redirect it.
 #[cfg(unix)]
 mod fd {
+    #[cfg(not(target_os = "macos"))]
+    use std::path::PathBuf;
     use std::{
         ffi::{CStr, CString},
         fs::File,
@@ -745,11 +1024,6 @@ mod fd {
         },
         path::Path,
     };
-
-    #[cfg(target_os = "macos")]
-    const NO_LINKS: i32 = libc::O_NOFOLLOW_ANY; // no link anywhere in the path
-    #[cfg(not(target_os = "macos"))]
-    const NO_LINKS: i32 = libc::O_NOFOLLOW;
 
     fn cstr(b: &[u8]) -> io::Result<CString> {
         CString::new(b).map_err(io::Error::other)
@@ -768,11 +1042,178 @@ mod fd {
     }
     fn parent(path: &Path) -> io::Result<(File, CString)> {
         let bad = || io::Error::other("The path cannot be used");
-        let dir = std::fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_DIRECTORY | NO_LINKS)
-            .open(path.parent().ok_or_else(bad)?)?;
+        let dir = folder(path.parent().ok_or_else(bad)?)?;
         Ok((dir, cstr(path.file_name().ok_or_else(bad)?.as_bytes())?))
+    }
+
+    /// Opens a folder and refuses a link anywhere in its path.
+    #[cfg(target_os = "macos")]
+    fn folder(path: &Path) -> io::Result<File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW_ANY)
+            .open(path)
+    }
+    #[cfg(not(target_os = "macos"))]
+    fn folder(path: &Path) -> io::Result<File> {
+        let mut at = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_PATH)
+            .open("/")?;
+        for part in path.components().skip(1) {
+            at = step(&at, &cstr(part.as_os_str().as_bytes())?)?;
+        }
+        Ok(at)
+    }
+    #[cfg(not(target_os = "macos"))]
+    fn step(dir: &File, name: &CStr) -> io::Result<File> {
+        let flags = libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+        let raw = unsafe { libc::openat(dir.as_raw_fd(), name.as_ptr(), flags) };
+        if raw < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(unsafe { File::from_raw_fd(raw) })
+    }
+
+    /// Moves an item to the Trash as freedesktop.org describes it: the home Trash on the same
+    /// disk, otherwise `.Trash-<user>` at the top of the item's own disk.
+    #[cfg(not(target_os = "macos"))]
+    pub fn trash(path: &Path, home: &Path, id: (u64, u64)) -> io::Result<PathBuf> {
+        use std::os::unix::fs::MetadataExt;
+        let owner = home.metadata()?;
+        // The home folder must be reached without links too, so use its real place.
+        let home = std::fs::canonicalize(home)?;
+        let root = if owner.dev() == id.0 {
+            home.join(".local/share/Trash")
+        } else {
+            let mut top = path.parent().unwrap_or(path);
+            while let Some(up) = top
+                .parent()
+                .filter(|u| u.metadata().is_ok_and(|m| m.dev() == id.0))
+            {
+                top = up;
+            }
+            top.join(format!(".Trash-{}", owner.uid()))
+        };
+        for d in ["files", "info"] {
+            make_folders(&root.join(d), (owner.uid(), owner.gid()))?;
+        }
+        let (from, name) = parent(path)?;
+        let st = stat(from.as_raw_fd(), &name)?;
+        if (st.st_dev as u64, st.st_ino as u64) != id {
+            return Err(io::Error::other("Changed since the review; scan again"));
+        }
+        let (files, info) = (folder(&root.join("files"))?, folder(&root.join("info"))?);
+        let plain = path.file_name().unwrap_or_default().as_bytes();
+        for n in 1..10_000 {
+            let mut to = plain.to_vec();
+            if n > 1 {
+                to.extend(format!(".{n}").bytes());
+            }
+            let note = cstr(&[&to[..], b".trashinfo"].concat())?;
+            let to_c = cstr(&to)?;
+            // Creating the note claims the name.
+            let flags =
+                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+            let raw = unsafe { libc::openat(info.as_raw_fd(), note.as_ptr(), flags, 0o600) };
+            if raw < 0 {
+                match io::Error::last_os_error() {
+                    e if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                    e => return Err(e),
+                }
+            }
+            let mut f = unsafe { File::from_raw_fd(raw) };
+            let moved = io::Write::write_all(&mut f, note_text(path).as_bytes()).and_then(|()| {
+                unsafe { libc::fchown(f.as_raw_fd(), owner.uid(), owner.gid()) };
+                rename_at(&from, &name, &files, &to_c)
+            });
+            match moved {
+                Ok(()) => return Ok(root.join("files").join(std::ffi::OsStr::from_bytes(&to))),
+                Err(e) => {
+                    unsafe { libc::unlinkat(info.as_raw_fd(), note.as_ptr(), 0) };
+                    if e.kind() != io::ErrorKind::AlreadyExists {
+                        return Err(e);
+                    }
+                }
+            }
+        }
+        Err(io::Error::other(
+            "The Trash has too many items with this name",
+        ))
+    }
+
+    /// Makes missing folders one by one, never through a link, and gives them to the user.
+    #[cfg(not(target_os = "macos"))]
+    fn make_folders(path: &Path, owner: (u32, u32)) -> io::Result<()> {
+        let mut at = folder(Path::new("/"))?;
+        for part in path.components().skip(1) {
+            let name = cstr(part.as_os_str().as_bytes())?;
+            at = match step(&at, &name) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                    let (dir, flag) = (at.as_raw_fd(), libc::AT_SYMLINK_NOFOLLOW);
+                    ok(unsafe { libc::mkdirat(dir, name.as_ptr(), 0o700) })?;
+                    unsafe { libc::fchownat(dir, name.as_ptr(), owner.0, owner.1, flag) };
+                    step(&at, &name)?
+                }
+                r => r?,
+            };
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn note_text(path: &Path) -> String {
+        let mut p = String::new();
+        for b in path.as_os_str().as_bytes() {
+            if b.is_ascii_alphanumeric() || b"/-._~".contains(b) {
+                p.push(*b as char);
+            } else {
+                p += &format!("%{b:02X}");
+            }
+        }
+        let t = unsafe {
+            let now = libc::time(std::ptr::null_mut());
+            let mut t = std::mem::zeroed();
+            libc::localtime_r(&now, &mut t);
+            t
+        };
+        format!(
+            "[Trash Info]\nPath={p}\nDeletionDate={:04}-{:02}-{:02}T{:02}:{:02}:{:02}\n",
+            t.tm_year + 1900,
+            t.tm_mon + 1,
+            t.tm_mday,
+            t.tm_hour,
+            t.tm_min,
+            t.tm_sec
+        )
+    }
+
+    /// Moves an item back and drops its note.
+    #[cfg(not(target_os = "macos"))]
+    pub fn untrash(from: &Path, to: &Path) -> io::Result<()> {
+        let ((a, name), (b, new)) = (parent(from)?, parent(to)?);
+        rename_at(&a, &name, &b, &new)?;
+        if let Some(info) = from.parent().and_then(Path::parent).map(|r| r.join("info"))
+            && let Ok(dir) = folder(&info)
+        {
+            let note = cstr(&[name.as_bytes(), b".trashinfo"].concat())?;
+            unsafe { libc::unlinkat(dir.as_raw_fd(), note.as_ptr(), 0) };
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn rename_at(a: &File, name: &CStr, b: &File, new: &CStr) -> io::Result<()> {
+        ok(unsafe {
+            libc::syscall(
+                libc::SYS_renameat2,
+                a.as_raw_fd(),
+                name.as_ptr(),
+                b.as_raw_fd(),
+                new.as_ptr(),
+                libc::RENAME_NOREPLACE,
+            ) as i32
+        })
     }
 
     pub fn remove(path: &Path, dev: u64, ino: u64) -> io::Result<()> {
@@ -826,15 +1267,15 @@ mod fd {
         Ok(v)
     }
 
-    /// Renames without ever replacing an existing file. On macOS no link in either path is followed;
+    /// Renames without ever replacing an existing file. No link in either path is followed;
     /// the folders are not opened, because macOS blocks opening the Trash without Full Disk Access.
+    #[cfg(target_os = "macos")]
     pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
         let (f, t) = (
             cstr(from.as_os_str().as_bytes())?,
             cstr(to.as_os_str().as_bytes())?,
         );
-        #[cfg(target_os = "macos")]
-        let r = unsafe {
+        ok(unsafe {
             const NOFOLLOW_ANY: u32 = 0x10;
             libc::renameatx_np(
                 libc::AT_FDCWD,
@@ -843,18 +1284,6 @@ mod fd {
                 t.as_ptr(),
                 libc::RENAME_EXCL | NOFOLLOW_ANY,
             )
-        };
-        #[cfg(not(target_os = "macos"))]
-        let r = unsafe {
-            libc::syscall(
-                libc::SYS_renameat2,
-                libc::AT_FDCWD,
-                f.as_ptr(),
-                libc::AT_FDCWD,
-                t.as_ptr(),
-                libc::RENAME_NOREPLACE,
-            ) as i32
-        };
-        ok(r)
+        })
     }
 }

@@ -7,17 +7,17 @@ The ordered build plan. Design and reasons: ARCHITECTURE.md. `[H]` = only the ow
 
 | # | Milestone | Status |
 |---|---|---|
-| M0 | Toolchain, workspace, risk spikes | partly: workspace and CI file written; CI never run (nothing pushed); GPUI not tried on Windows or Linux |
+| M0 | Toolchain, workspace, risk spikes | partly: workspace and CI file written; CI never run (nothing pushed); GPUI draws on Linux X11, starts on Wayland, unseen on Windows |
 | M1 | Scan engine on macOS + CLI | built; totals match `du`; 4x-speed check on the home folder not done as specified |
 | M2 | Clean engine: dry run, Trash, protection, log | built, tests pass; no crash-in-mid-run test |
 | M3 | App shell and disk map | built; redrawn 2026-12-23 after the owner rejected the first look, approval open; idle CPU is 3 to 4% in front by choice; not tried with VoiceOver |
 | M4 | Junk cleanup + Smart Scan (macOS) | built; only dry runs on real files; owner review open |
 | M5 | Full access: system folders through the helper | built with an administrator prompt instead of a helper; never run as root; no security review |
 | M6 | Large and old files, duplicates | built, tests pass |
-| M7 | Uninstaller, startup items, maintenance (macOS) | built; never tried on real apps, startup items or tasks |
+| M7 | Uninstaller, startup items, maintenance (macOS) | built, with a leftover list after each uninstall; never tried on real apps, startup items or tasks |
 | M8 | macOS 1.0 release | started: bundle, icon, local install; no signing, `.dmg` or release |
-| M9 | Windows | planned |
-| M10 | Linux | planned |
+| M9 | Windows | built; under Wine 20 of 21 tests pass (the Recycle Bin one needs real Windows); window never seen; no MFT, winget or installer |
+| M10 | Linux | built; tests pass; `.deb` and `.rpm` install and draw on Debian 13 and Fedora in containers; one real uninstall done there; not tried on a real desktop, with polkit, or on btrfs |
 | M11 | Similar photos, tray monitor | planned |
 
 macOS ships first because it is the daily-use platform. CI builds and tests the core on all three systems from M0, so ports do not start from zero.
@@ -111,7 +111,7 @@ Built before any UI can call it, because this is the part that can destroy data.
 - Walk with `statx`; correct on ext4, btrfs and xfs; skip `/proc`, `/sys` and other virtual file systems.
 - Rules: XDG caches, freedesktop Trash, journal (through `journalctl`), package caches (through apt, dnf or pacman), old Flatpak and Snap versions through their own tools.
 - Uninstall through the package manager. Autostart entries and systemd user units. Helper via polkit.
-- AppImage, `.deb`, `.rpm`. No Flatpak build: its sandbox blocks whole-disk access.
+- `.deb`, `.rpm`, `.tar.gz`. No AppImage: `pkexec` cannot start from it. No Flatpak build: its sandbox blocks whole-disk access.
 
 **Verify:** M1, M2, M4 and M6 checks pass on Ubuntu and Fedora, on X11 and Wayland; a btrfs volume with snapshots reports honest freed bytes.
 

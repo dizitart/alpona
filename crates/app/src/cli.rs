@@ -1,5 +1,5 @@
 //! Command line: the same engine without a window. A real cleanup needs a saved, reviewed plan.
-use alpona_core::{clean::*, human, rules, scan::Scan, system};
+use alpona_core::{apps, clean::*, human, rules, scan::Scan, system};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::Ordering::Relaxed,
@@ -11,6 +11,7 @@ const HELP: &str = "Alpona: see where disk space went and clean it safely.
   alpona                              open the app
   alpona scan <folder> [--json]       measure a folder
   alpona space                        list purgeable and hidden space (Mac)
+  alpona leftovers                    list files of apps that are gone
   alpona junk                         list what the cleanup rules find
   alpona clean <path>... [--permanent] [--save plan.json]
                                       dry run: show what would happen, change nothing
@@ -26,6 +27,8 @@ pub fn data_dir() -> PathBuf {
     let home = alpona_core::home();
     if cfg!(target_os = "macos") {
         home.join("Library/Application Support/Alpona")
+    } else if cfg!(windows) {
+        home.join("AppData/Local/Alpona")
     } else {
         home.join(".local/share/alpona")
     }
@@ -44,7 +47,13 @@ pub fn run(args: &[String]) -> Option<R> {
         ["junk"] => junk(),
         ["clean", "--execute", file] => execute_file(file),
         ["clean", rest @ ..] => clean(rest),
-        ["__admin", verb, file, hash] => admin(verb, file, hash),
+        #[cfg(unix)]
+        ["__admin", verb, file, hash] => admin(verb, file, hash).map(|t| println!("{t}")),
+        #[cfg(windows)]
+        ["__admin", verb, file, hash, pipe] => {
+            alpona_core::win::answer(pipe, &admin(verb, file, hash))
+        }
+        ["leftovers"] => leftovers(),
         ["--version"] => {
             println!("alpona {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -104,6 +113,15 @@ fn space() -> R {
     println!("{:>9}  Time Machine snapshots", s.snapshots.len());
     for (name, why, size) in s.system {
         println!("{:>9}  {name}: {why}", human(size));
+    }
+    Ok(())
+}
+
+fn leftovers() -> R {
+    let home = alpona_core::home();
+    for p in apps::orphans(&apps::installed(&home), &home) {
+        let size = measure(&p.path).map_or(0, |m| m.size);
+        println!("{:>9}  {}  ({})", human(size), p.path.display(), p.reason);
     }
     Ok(())
 }
@@ -176,9 +194,21 @@ fn clean(args: &[&str]) -> R {
 fn show(out: &[Outcome]) {
     for o in out {
         let what = match (o.status, o.action) {
-            (Status::WouldDo, Action::Trash) => "would move to Trash",
+            (Status::WouldDo, Action::Trash) => {
+                if cfg!(windows) {
+                    "would move to Recycle Bin"
+                } else {
+                    "would move to Trash"
+                }
+            }
             (Status::WouldDo, Action::Delete) => "would delete",
-            (Status::Done, Action::Trash) => "moved to Trash",
+            (Status::Done, Action::Trash) => {
+                if cfg!(windows) {
+                    "moved to Recycle Bin"
+                } else {
+                    "moved to Trash"
+                }
+            }
             (Status::Done, Action::Delete) => "deleted",
             (Status::Skipped, _) => "skipped",
             (Status::Failed, _) => "failed",
@@ -260,7 +290,7 @@ pub fn run_plan(
 }
 
 /// Runs as root, started only by `system::as_admin`. Accepts typed requests, never commands.
-fn admin(verb: &str, file: &str, hash: &str) -> R {
+fn admin(verb: &str, file: &str, hash: &str) -> Result<String, String> {
     let data = system::admin_request(Path::new(file), hash).map_err(|e| e.to_string())?;
     let bad = |e: serde_json::Error| e.to_string();
     match verb {
@@ -277,7 +307,7 @@ fn admin(verb: &str, file: &str, hash: &str) -> R {
                 |_| {},
             )
             .map_err(|e| e.to_string())?;
-            println!("{}", serde_json::to_string(&out).map_err(bad)?);
+            serde_json::to_string(&out).map_err(bad)
         }
         "measure" => {
             let paths: Vec<PathBuf> = serde_json::from_slice(&data).map_err(bad)?;
@@ -285,9 +315,9 @@ fn admin(verb: &str, file: &str, hash: &str) -> R {
                 .into_iter()
                 .filter_map(|p| measure(&p).ok().map(|m| (p, m.size, m.files)))
                 .collect();
-            println!("{}", serde_json::to_string(&got).map_err(bad)?);
+            serde_json::to_string(&got).map_err(bad)
         }
-        _ => return Err("Unknown request".into()),
+        "task" => system::run_task_named(&data),
+        _ => Err("Unknown request".into()),
     }
-    Ok(())
 }

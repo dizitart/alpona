@@ -3,19 +3,32 @@ use super::*;
 use core::prelude::v1::test;
 use std::fs;
 
+/// A rule of this system and a file it finds.
+const CACHE: (&str, &str) = if MAC {
+    ("app-cache", "Library/Caches/org.example.x/blob")
+} else if WINDOWS {
+    ("python-cache", "AppData/Local/pip/cache/blob")
+} else {
+    ("app-cache", ".cache/org.example.x/blob")
+};
+
 struct Home(PathBuf);
 impl Home {
     fn new(name: &str) -> Self {
-        let p = std::env::temp_dir()
-            .canonicalize()
-            .unwrap()
-            .join(format!("alpona-ui-{name}-{}", std::process::id()));
+        let tmp = std::env::temp_dir();
+        // On Windows this would add a prefix that no home folder has.
+        let tmp = if WINDOWS {
+            tmp
+        } else {
+            tmp.canonicalize().unwrap()
+        };
+        let p = tmp.join(format!("alpona-ui-{name}-{}", std::process::id()));
         for (f, mb) in [
             ("Movies/a.mov", 6),
             ("Movies/b.mov", 3),
             ("work/deep/er/c.bin", 4),
             ("work/copy.bin", 0),
-            ("Library/Caches/org.example.x/blob", 2),
+            (CACHE.1, 2),
         ] {
             let f = p.join(f);
             fs::create_dir_all(f.parent().unwrap()).unwrap();
@@ -40,7 +53,7 @@ impl Drop for Home {
 fn window<'a>(h: &Home, cx: &'a mut TestAppContext) -> (Entity<Ui>, &'a mut VisualTestContext) {
     let (home, data) = (h.0.clone(), h.0.join("data"));
     let (ui, cx) = cx.add_window_view(|w, cx| {
-        cx.bind_keys([KeyBinding::new("tab", NextStop, None)]);
+        cx.bind_keys(keys());
         Ui::new(home, data, w, cx)
     });
     let v = Volume {
@@ -73,7 +86,8 @@ fn names(ui: &Entity<Ui>, cx: &VisualTestContext) -> Vec<String> {
 fn keyboard_flow_from_map_to_real_removal(cx: &mut TestAppContext) {
     let h = Home::new("flow");
     let (ui, cx) = window(&h, cx);
-    assert_eq!(names(&ui, cx), ["Movies", "work", "Library"]);
+    let third = CACHE.1.split('/').next().unwrap();
+    assert_eq!(names(&ui, cx), ["Movies", "work", third]);
     assert!(
         ui.read_with(cx, |ui, _| ui.dry),
         "the first launch must be a dry run"
@@ -81,7 +95,7 @@ fn keyboard_flow_from_map_to_real_removal(cx: &mut TestAppContext) {
 
     cx.simulate_keystrokes("enter"); // into Movies
     assert_eq!(names(&ui, cx), ["a.mov", "b.mov"]);
-    cx.simulate_keystrokes("down space cmd-r"); // choose b.mov, review
+    cx.simulate_keystrokes("down space secondary-r"); // choose b.mov, review
     cx.run_until_parked();
     let b = h.0.join("Movies/b.mov");
     ui.read_with(cx, |ui, _| {
@@ -154,7 +168,7 @@ fn main_folders_cannot_be_chosen(cx: &mut TestAppContext) {
 fn search_and_mouse(cx: &mut TestAppContext) {
     let h = Home::new("search");
     let (ui, cx) = window(&h, cx);
-    cx.simulate_keystrokes("cmd-f");
+    cx.simulate_keystrokes("secondary-f");
     cx.simulate_input("C.B");
     assert_eq!(names(&ui, cx), ["c.bin"]);
     cx.simulate_keystrokes("escape");
@@ -223,7 +237,7 @@ fn every_page_draws(cx: &mut TestAppContext) {
             .iter()
             .map(|f| f.rule.id.as_str())
             .collect();
-        assert!(ids.contains(&"app-cache"), "{ids:?}")
+        assert!(ids.contains(&CACHE.0), "{ids:?}")
     });
 }
 
@@ -242,4 +256,40 @@ fn dry_run_frees_no_purgeable_space(cx: &mut TestAppContext) {
     cx.simulate_prompt_answer("Cancel");
     cx.run_until_parked();
     ui.read_with(cx, |ui, _| assert!(ui.task.is_none()));
+}
+
+/// After an app is gone its data is listed, can be ticked at once and ends in the normal review.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn leftovers_show_after_an_uninstall(cx: &mut TestAppContext) {
+    let h = Home::new("gone");
+    let (ui, cx) = window(&h, cx);
+    let app = Installed {
+        path: h.0.join("Applications/X.app"),
+        name: "Example X".into(),
+        id: "org.example.x".into(),
+        version: "1".into(),
+        size: 0,
+        remover: None,
+    };
+    fs::create_dir_all(&app.path).unwrap();
+    ui.update(cx, |ui, cx| {
+        ui.show(Page::Apps, cx);
+        ui.apps = Load::Ready(vec![app.clone()]);
+        ui.forget(vec![app.path.clone()], cx);
+    });
+    cx.run_until_parked();
+    let cache = h.0.join("Library/Caches/org.example.x");
+    ui.update(cx, |ui, cx| {
+        assert!(ui.gone.is_some());
+        let v = ui.parts.get().unwrap().clone();
+        assert!(v.iter().any(|p| p.0.path == cache), "{v:?}");
+        ui.set_all(v, true, cx);
+        ui.start_review(cx);
+    });
+    cx.run_until_parked();
+    ui.read_with(cx, |ui, _| {
+        let plan = ui.review.as_ref().unwrap().plan.get().unwrap();
+        assert!(plan.items.iter().any(|i| i.path == cache), "{plan:?}");
+    });
 }

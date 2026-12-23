@@ -3,7 +3,13 @@ use super::Page;
 use gpui::*;
 use std::f32::consts::{PI, TAU};
 
-pub const DISPLAY: &str = "Avenir Next";
+pub const DISPLAY: &str = if cfg!(target_os = "macos") {
+    "Avenir Next"
+} else if cfg!(windows) {
+    "Segoe UI"
+} else {
+    "Cantarell"
+};
 
 /// Colours of one page. White text stays readable on `top` and `low`.
 #[derive(Clone, Copy)]

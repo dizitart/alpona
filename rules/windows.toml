@@ -1,0 +1,205 @@
+# Cleanup rules for Windows. The first rule that matches a path owns it. The fields are explained in macos.toml.
+
+[[rule]]
+id = "trash"
+group = "Recycle Bin"
+name = "Items in the Recycle Bin"
+why = "You already threw these away. Emptying the bin is permanent."
+level = "review"
+paths = ["{disks}/$Recycle.Bin/S-1-5-21-*/$R*", "{disks}/$Recycle.Bin/S-1-5-21-*/$I*"]
+
+[[rule]]
+id = "temp"
+group = "Temporary files"
+name = "Temporary files"
+why = "Left by installers and programs, older than two days."
+level = "safe"
+days = 2
+paths = ["~/AppData/Local/Temp/*"]
+
+[[rule]]
+id = "system-temp"
+group = "Temporary files"
+name = "Temporary files of Windows"
+why = "Left by installers and services, older than a week."
+level = "review"
+days = 7
+paths = ["/Windows/Temp/*"]
+
+[[rule]]
+id = "update-cache"
+group = "Temporary files"
+name = "Windows Update downloads"
+why = "Updates that are installed or can be downloaded again."
+level = "review"
+days = 7
+paths = ["/Windows/SoftwareDistribution/Download/*"]
+
+[[rule]]
+id = "chrome-cache"
+group = "Browser caches"
+name = "Chrome cache"
+why = "Copies of web pages. Chrome downloads them again when needed."
+level = "safe"
+app = "chrome"
+paths = ["~/AppData/Local/Google/Chrome/User Data/*/Cache", "~/AppData/Local/Google/Chrome/User Data/*/Code Cache", "~/AppData/Local/Google/Chrome/User Data/*/GPUCache"]
+
+[[rule]]
+id = "edge-cache"
+group = "Browser caches"
+name = "Edge cache"
+why = "Copies of web pages. Edge downloads them again when needed."
+level = "safe"
+app = "msedge"
+paths = ["~/AppData/Local/Microsoft/Edge/User Data/*/Cache", "~/AppData/Local/Microsoft/Edge/User Data/*/Code Cache", "~/AppData/Local/Microsoft/Edge/User Data/*/GPUCache"]
+
+[[rule]]
+id = "brave-cache"
+group = "Browser caches"
+name = "Brave cache"
+why = "Copies of web pages. Brave downloads them again when needed."
+level = "safe"
+app = "brave"
+paths = ["~/AppData/Local/BraveSoftware/Brave-Browser/User Data/*/Cache", "~/AppData/Local/BraveSoftware/Brave-Browser/User Data/*/Code Cache", "~/AppData/Local/BraveSoftware/Brave-Browser/User Data/*/GPUCache"]
+
+[[rule]]
+id = "firefox-cache"
+group = "Browser caches"
+name = "Firefox cache"
+why = "Copies of web pages. Firefox downloads them again when needed."
+level = "safe"
+app = "firefox"
+paths = ["~/AppData/Local/Mozilla/Firefox/Profiles/*/cache2"]
+
+[[rule]]
+id = "thumbnails"
+group = "App caches"
+name = "Picture previews"
+why = "Small previews of your pictures and videos. Windows makes them again."
+level = "safe"
+paths = ["~/AppData/Local/Microsoft/Windows/Explorer/thumbcache_*.db", "~/AppData/Local/Microsoft/Windows/Explorer/iconcache_*.db"]
+
+[[rule]]
+id = "shader-cache"
+group = "App caches"
+name = "Graphics caches"
+why = "Prepared graphics for games and apps. They are made again, so the next start is slower."
+level = "safe"
+paths = ["~/AppData/Local/D3DSCache/*", "~/AppData/Local/NVIDIA/DXCache/*", "~/AppData/Local/NVIDIA/GLCache/*", "~/AppData/Local/AMD/DxCache/*"]
+
+[[rule]]
+id = "electron-cache"
+group = "App caches"
+name = "Caches of desktop apps"
+why = "Temporary copies that apps such as Teams, Slack or Discord make to start faster."
+level = "review"
+paths = ["~/AppData/Roaming/*/Cache", "~/AppData/Roaming/*/Code Cache", "~/AppData/Roaming/*/GPUCache", "~/AppData/Roaming/*/CachedData"]
+
+[[rule]]
+id = "js-cache"
+group = "Developer files"
+name = "npm, Yarn and pnpm caches"
+why = "Package downloads. They are fetched again on the next install."
+level = "safe"
+paths = ["~/AppData/Local/npm-cache/_cacache", "~/AppData/Local/Yarn/Cache", "~/AppData/Local/pnpm-cache", "~/AppData/Local/node-gyp"]
+
+[[rule]]
+id = "python-cache"
+group = "Developer files"
+name = "pip and uv caches"
+why = "Package downloads. They are fetched again on the next install."
+level = "safe"
+paths = ["~/AppData/Local/pip/cache", "~/AppData/Local/uv/cache"]
+
+[[rule]]
+id = "cargo-cache"
+group = "Developer files"
+name = "Cargo downloads"
+why = "Crate sources. Cargo downloads them again on the next build."
+level = "safe"
+app = "cargo"
+paths = ["~/.cargo/registry/cache/*", "~/.cargo/registry/src/*"]
+
+[[rule]]
+id = "dotnet-cache"
+group = "Developer files"
+name = "NuGet, Gradle and Go caches"
+why = "Build results and downloads. The next build is slower while they are fetched again."
+level = "review"
+paths = ["~/.nuget/packages/*", "~/AppData/Local/NuGet/v3-cache", "~/.gradle/caches/*", "~/AppData/Local/go-build"]
+
+[[rule]]
+id = "test-browsers"
+group = "Developer files"
+name = "Test browsers"
+why = "Browsers that Playwright, Puppeteer or Cypress downloaded. Large to fetch again."
+level = "review"
+paths = ["~/AppData/Local/ms-playwright*", "~/.cache/puppeteer", "~/AppData/Local/Cypress/Cache"]
+
+[[rule]]
+id = "ai-models"
+group = "Developer files"
+name = "Downloaded AI models"
+why = "Models from Hugging Face and similar. Very large to download again."
+level = "careful"
+paths = ["~/.cache/huggingface", "~/.cache/torch", "~/.cache/whisper"]
+
+[[rule]]
+id = "tool-cache"
+group = "Developer files"
+name = "Other tool caches"
+why = "Caches that command-line tools keep in the .cache folder."
+level = "review"
+paths = ["~/.cache/*"]
+
+[[rule]]
+id = "crash-reports"
+group = "Logs"
+name = "Crash reports"
+why = "Memory copies and reports of crashed programs. Useful only when you are looking into a problem."
+level = "safe"
+paths = ["~/AppData/Local/CrashDumps/*", "~/AppData/Local/Microsoft/Windows/WER/ReportArchive/*", "~/AppData/Local/Microsoft/Windows/WER/ReportQueue/*", "/ProgramData/Microsoft/Windows/WER/ReportArchive/*", "/ProgramData/Microsoft/Windows/WER/ReportQueue/*", "/Windows/Minidump/*"]
+
+[[rule]]
+id = "logs"
+group = "Logs"
+name = "Windows logs"
+why = "Records of updates and setup, older than a month."
+level = "review"
+days = 30
+paths = ["/Windows/Logs/CBS/*.cab", "/Windows/Logs/CBS/CbsPersist*", "/Windows/Logs/WindowsUpdate/*"]
+
+[[rule]]
+id = "installers"
+group = "Downloads"
+name = "Old installers"
+why = "Installer files in Downloads, older than two weeks. The apps are normally installed already."
+level = "review"
+days = 14
+paths = ["~/Downloads/*.msi", "~/Downloads/*.msix*", "~/Downloads/*.iso", "~/Downloads/*etup*.exe", "~/Downloads/*nstaller*.exe"]
+
+[[rule]]
+id = "old-downloads"
+group = "Downloads"
+name = "Downloads older than six months"
+why = "You may still want these. Look through them first."
+level = "careful"
+days = 180
+paths = ["~/Downloads/*"]
+
+[[rule]]
+id = "ios-backups"
+group = "Device backups"
+name = "iPhone and iPad backups"
+why = "Backups stored on this PC. Check that you have a newer one before removing any."
+level = "careful"
+paths = ["~/AppData/Roaming/Apple Computer/MobileSync/Backup/*", "~/Apple/MobileSync/Backup/*"]
+
+[[rule]]
+id = "chrome-privacy"
+group = "Privacy"
+name = "Chrome history and cookies"
+why = "Clears browsing history and signs you out of websites."
+level = "careful"
+app = "chrome"
+paths = ["~/AppData/Local/Google/Chrome/User Data/*/History", "~/AppData/Local/Google/Chrome/User Data/*/Network/Cookies"]

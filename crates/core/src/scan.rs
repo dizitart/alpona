@@ -112,13 +112,26 @@ pub struct Scan {
     pub unreadable: Mutex<Vec<(PathBuf, String)>>,
     seen_links: Mutex<HashSet<(u64, u64)>>,
     devices: Vec<u64>,
+    /// Folders that show the same files a second time.
+    skip: Vec<PathBuf>,
 }
 
 impl Scan {
     /// Prepares a scan; call [`Scan::run`] on a background thread.
     pub fn new(root: &Path) -> std::io::Result<Arc<Self>> {
+        #[cfg(windows)]
+        let root = crate::win::real(root, true)?;
+        #[cfg(unix)]
         let root = std::fs::canonicalize(root)?;
         let mut devices = vec![list_dev(&root)?];
+        #[allow(unused_mut)]
+        let mut skip = vec![];
+        #[cfg(target_os = "linux")]
+        {
+            let (same, twice) = crate::system::same_disk(&root);
+            devices.extend(same.iter().filter_map(|p| list_dev(p).ok()));
+            skip = twice;
+        }
         if root == Path::new("/") {
             // macOS splits the startup disk in two volumes joined by firmlinks.
             devices.extend(list_dev(Path::new("/System/Volumes/Data")));
@@ -148,6 +161,7 @@ impl Scan {
             unreadable: Mutex::default(),
             seen_links: Mutex::default(),
             devices,
+            skip,
         }))
     }
 
@@ -170,7 +184,7 @@ impl Scan {
             return;
         }
         // The Data volume was already reached through its firmlinks.
-        if path == Path::new("/System/Volumes") {
+        if path == Path::new("/System/Volumes") || self.skip.contains(&path) {
             return;
         }
         let listing = match list(&path, false) {
@@ -247,6 +261,6 @@ fn list_dev(path: &Path) -> std::io::Result<u64> {
     return Ok(std::os::unix::fs::MetadataExt::dev(&std::fs::metadata(
         path,
     )?));
-    #[cfg(not(unix))]
-    std::fs::metadata(path).map(|_| 0)
+    #[cfg(windows)]
+    crate::win::identity(path).map(|i| i.0)
 }

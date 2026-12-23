@@ -60,7 +60,7 @@ pub fn kind() -> Kind {
         };
     }
     if cfg!(windows) {
-        return if exe.components().any(|c| c.as_os_str() == "WindowsApps") {
+        return if from_store() {
             Kind::Store
         } else if dir.join("unins000.exe").exists() {
             Kind::Setup
@@ -89,6 +89,25 @@ pub fn kind() -> Kind {
     } else {
         Kind::ByHand
     }
+}
+
+/// Whether this runs as an installed Windows package, which only the Store gives out.
+fn from_store() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::{
+            Foundation::ERROR_INSUFFICIENT_BUFFER,
+            Storage::Packaging::Appx::GetCurrentPackageFullName,
+        };
+        let mut length = 0;
+        // With no room for the name the answer is "too small" for a package and "no package" otherwise.
+        unsafe {
+            GetCurrentPackageFullName(&mut length, std::ptr::null_mut())
+                == ERROR_INSUFFICIENT_BUFFER
+        }
+    }
+    #[cfg(unix)]
+    false
 }
 
 #[cfg(unix)]
@@ -280,7 +299,8 @@ pub fn install(kind: &Kind, file: &Path, version: &str) -> Result<(), String> {
         }
         Kind::Rpm => {
             let mut c = Command::new("pkexec");
-            c.args(["/usr/bin/rpm", "-U"]).arg(file);
+            // Newer rpm refuses a package without a signature. Its checksum has just been compared.
+            c.args(["/usr/bin/rpm", "-U", "--nosignature"]).arg(file);
             c
         }
         _ => return Err("This copy cannot replace itself.".into()),

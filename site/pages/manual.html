@@ -50,9 +50,11 @@ about: How to install and use Alpona: disk map, Smart Scan, duplicates, uninstal
 <p>Pick a disk or a folder and scan it. Scanning only reads. The centre is the folder you are in, the first ring holds its folders, and each ring outward is one level deeper. The wider a slice, the more space it takes.</p>
 <ul>
 <li>Point at a slice to see its name and size. Click it to go in, and click the centre to go back up.</li>
-<li>The list on the right shows the same items, largest first. Search looks through the whole scan.</li>
+<li>The list on the right shows the same items, largest first. Search looks through the whole scan by name.</li>
+<li>Right-click a slice or a row for its menu: open it, tick it to remove, show it in your file manager or copy its path. On a Mac the menu also has Quick Look. Nothing is removed from this menu.</li>
 <li>Drag items to the bar at the bottom, or tick them, to collect them.</li>
 </ul>
+<img class="shot" src="/img/map-menu.webp" width="1600" height="1058" alt="The menu of one folder on the map: Open, Tick to remove, Quick Look, Show in Finder, Copy path." loading="lazy">
 <h3 id="hidden-space">Hidden space</h3>
 <p>This is space that is used although no folder Alpona could read accounts for it: system volumes, snapshots, swap, or folders you have no permission for. <b>Look inside</b> explains what is known about it. Some folders can be measured with an administrator’s password.</p>
 
@@ -67,13 +69,13 @@ about: How to install and use Alpona: disk map, Smart Scan, duplicates, uninstal
 <p>If an app is running, its cache cannot be ticked and the line asks you to quit the app first.</p>
 
 <h2 id="large">Large and old files</h2>
-<p>Lists the biggest files in your home folder by when you last opened or changed them. System files are left out.</p>
+<p>Lists the biggest files in your home folder by when you last opened or changed them. Choose a size and an age at the top to shorten the list. System files are left out, and on a Mac so are the parts inside an app: removing one would break the app, so remove whole apps on the <a href="#apps">Apps</a> page.</p>
 
 <h2 id="duplicates">Duplicates</h2>
 <p>Finds files of 1 MB or more in your home folder with exactly the same content. Names do not matter; Alpona compares the data. At least one copy of each file always stays, even if you tick them all. Copies that share their data on disk are marked, because removing them frees nothing.</p>
 
 <h2 id="apps">Apps</h2>
-<img class="shot" src="/img/apps-linux.webp" width="1213" height="768" alt="The Apps page on Ubuntu." loading="lazy">
+<img class="shot" src="/img/apps-windows.webp" width="1598" height="998" alt="The Apps page on Windows, with the installed apps and what one of them would leave behind." loading="lazy">
 <p>Choose an app to see its files.</p>
 <div class="scroll"><table>
 <thead><tr><th>System</th><th>How the app itself is removed</th></tr></thead>
@@ -95,12 +97,12 @@ about: How to install and use Alpona: disk map, Smart Scan, duplicates, uninstal
 <p>The first entry in the list covers apps that are no longer installed. This is always a guess: a program you keep on another disk may look as if it were gone. Nothing here is ticked for you, and on Linux and Windows only files untouched for half a year are listed.</p>
 
 <h2 id="startup">Startup items</h2>
-<p>Shows programs that start by themselves. Turning one off takes effect at the next login. The entry stays, so you can turn it on again here. Items that run for all users are shown, but you change those in your system’s settings.</p>
+<p>Shows programs that start by themselves, under the name of their app where Alpona can tell which app they belong to. Turning one off takes effect at the next login. The entry stays, so you can turn it on again here. Items that run for all users are shown, but you change those in your system’s settings.</p>
 
 <h2 id="maintenance">Maintenance</h2>
 <p>These are tools that come with your system or with apps you installed. Run one when you have the problem it describes. None of them needs running regularly.</p>
 <h3 id="purgeable">Purgeable and hidden space on a Mac</h3>
-<p>macOS keeps caches, old snapshots and files it can download again until space runs short. Alpona shows how much that is and can ask macOS to free it now. macOS chooses the files itself, so there is no list to review; you are asked first.</p>
+<p>macOS keeps caches, old snapshots and files it can download again until space runs short. Alpona shows how much that is and can ask macOS to free it now. macOS chooses the files itself, so there is no list to review; you are asked first. You can also remove local Time Machine snapshots. Files in them can then no longer be restored, so Alpona asks first here too; backups on your backup disk stay.</p>
 
 <h2 id="history">History</h2>
 <p>Lists what Alpona removed. <b>Put back</b> returns an item from the Trash to where it was, as long as you have not emptied the Trash.</p>
@@ -128,13 +130,17 @@ about: How to install and use Alpona: disk map, Smart Scan, duplicates, uninstal
 <tr><td><kbd>Enter</kbd> or <kbd>→</kbd></td><td>Go into a folder</td></tr>
 <tr><td><kbd>Backspace</kbd> or <kbd>←</kbd></td><td>Go back up</td></tr>
 <tr><td><kbd>Space</kbd></td><td>Tick or untick</td></tr>
+<tr><td><kbd>Shift F10</kbd> or the menu key</td><td>Open the menu of the item</td></tr>
 <tr><td><kbd>⌘ Y</kbd></td><td>Look at the file</td></tr>
 <tr><td><kbd>⌘ F</kbd></td><td>Search the map</td></tr>
+<tr><td><kbd>⌘ +</kbd>, <kbd>⌘ –</kbd>, <kbd>⌘ 0</kbd></td><td>Larger, smaller or normal text</td></tr>
 <tr><td><kbd>⌘ R</kbd></td><td>Review what you chose</td></tr>
 <tr><td><kbd>Esc</kbd></td><td>Close a window or clear the search</td></tr>
 <tr><td><kbd>⌘ Q</kbd></td><td>Quit</td></tr>
 </tbody></table></div>
 <p>On Linux and Windows, press <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>. If your system is set to reduce motion, Alpona stops its animations.</p>
+<h3 id="text-size">Text size</h3>
+<p>Make the text up to twice as large with the keys above or under Maintenance. Alpona remembers the size. On Windows and GNOME it starts with the text size set for your system. If the window is too small for the size you chose, the text shrinks to fit; make the window larger to get it all.</p>
 
 <h2 id="terminal">Terminal</h2>
 <p>The same program works without a window. On a Mac it is at <code>/Applications/Alpona.app/Contents/MacOS/alpona</code>, or just <code>alpona</code> if you installed it with Homebrew; on Windows at <code>%LOCALAPPDATA%\Programs\Alpona\alpona.exe</code>.</p>

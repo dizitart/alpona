@@ -12,7 +12,7 @@ about: How to install and use Alpona: disk map, Smart Scan, duplicates, uninstal
 <ol>
 <li>Open the <code>.dmg</code> file and drag Alpona to Applications.</li>
 <li>Open it. If macOS says it cannot check the app, go to System Settings, Privacy &amp; Security, and choose Open Anyway.</li>
-<li>To see every folder, open Privacy &amp; Security, then Full Disk Access, and turn on Alpona. Without it, macOS hides Mail, Safari, the Trash and other private folders, and the map counts them as hidden space.</li>
+<li>To see every folder, open Privacy &amp; Security, then Full Disk Access. Press +, choose Alpona in Applications, and open Alpona again. If Alpona is already in the list, turn it on. Without this, macOS hides Mail, Safari, the Trash and other private folders, and the map counts them as hidden space.</li>
 </ol>
 <p>Or install it with <a href="https://brew.sh">Homebrew</a>, which also gives you the <code>alpona</code> command:</p>
 <pre><code>brew install --cask dizitart/tap/alpona</code></pre>
@@ -152,7 +152,7 @@ alpona update                 # looks for a new version; add --install to get it
 <h2 id="updates">Updates</h2>
 <p>When Alpona opens it asks GitHub whether there is a newer version. If there is, a card above the Dry run switch says so. Nothing is installed until you press Update; then Restart opens the new version.</p>
 <ul>
-<li><b>macOS:</b> the app replaces itself. Because it is not signed with an Apple certificate yet, macOS may take the new version for another app: if folders are missing from the map, turn Full Disk Access off and on again. A copy from Homebrew updates the same way, and <code>brew upgrade</code> works too.</li>
+<li><b>macOS:</b> the app replaces itself. Because it is not signed with an Apple certificate yet, macOS may take the new version for another app: if folders are missing from the map, remove Alpona from Full Disk Access with the – button and add it again with +. A copy from Homebrew updates the same way, and <code>brew upgrade</code> works too.</li>
 <li><b>Windows:</b> the installer runs by itself after you press Restart. The version without installation (<code>.zip</code>) opens the download page instead. The Microsoft Store updates its own version.</li>
 <li><b>Linux:</b> for a <code>.deb</code> or <code>.rpm</code> you are asked for an administrator password. The <code>.tar.gz</code> version replaces its program if it is in a folder of yours.</li>
 </ul>
@@ -160,7 +160,7 @@ alpona update                 # looks for a new version; add --install to get it
 
 <h2 id="problems">If something goes wrong</h2>
 <h3 id="problem-less">The map shows less than the disk says is used</h3>
-<p>Some folders cannot be read. On a Mac, turn on Full Disk Access. The rest is listed under Hidden space.</p>
+<p>Some folders cannot be read. On a Mac, add Alpona to <a href="#install-mac">Full Disk Access</a>. The rest is listed under Hidden space.</p>
 <h3 id="problem-space">Free space did not grow after a cleanup</h3>
 <p>Empty the Trash. On a Mac, snapshots can hold on to deleted files for up to a day; see <a href="#purgeable">purgeable space</a>.</p>
 <h3 id="problem-window">The window stays black or does not open on Linux</h3>

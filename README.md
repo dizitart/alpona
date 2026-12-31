@@ -57,7 +57,7 @@ Take the file for your system from [Releases](https://github.com/dizitart/alpona
 | Fedora | `sudo dnf install ./alpona-….rpm` |
 | Other Linux | `.tar.gz` |
 
-The files are not signed with an Apple or Microsoft certificate yet, so both systems show a warning the first time. The [manual](https://alpona.dizitart.com/manual/#install) shows what to do. On a Mac, turn on Alpona under System Settings, Privacy & Security, Full Disk Access to see every folder.
+The files are not signed with an Apple or Microsoft certificate yet, so both systems show a warning the first time. The [manual](https://alpona.dizitart.com/manual/#install) shows what to do. On a Mac, add Alpona with + under System Settings, Privacy & Security, Full Disk Access to see every folder.
 
 ## Updates
 

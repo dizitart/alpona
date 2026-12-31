@@ -910,7 +910,7 @@ impl Ui {
             .when(!self.access, |d| {
                 d.child(
                     row().gap_3().p_3().pl_4().rounded(u(16.)).bg(t.warn.opacity(0.12)).border_1().border_color(t.warn.opacity(0.4))
-                        .child(col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Some folders are hidden")).child(div().text_xs().text_color(t.soft).child("Turn on Full Disk Access, or macOS hides Mail, Safari, the Trash and more.")))
+                        .child(col().flex_1().min_w_0().child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Some folders are hidden")).child(div().text_xs().text_color(t.soft).child("macOS hides Mail, Safari, the Trash and more. In Full Disk Access, press + and add Alpona.")))
                         .child(self.button("access", "Open settings", Style2::Plain, cx, |_, _, cx| cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"))),
                 )
             })

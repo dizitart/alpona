@@ -42,3 +42,4 @@ Version 0.2.0 is published at `github.com/dizitart/alpona`; it is the first publ
 - 2026-12-23: Guides, comparison page (facts checked that day; prices age) and a light and dark switch on the site; the tap updates its own cask.
 - 2026-12-31: Interface review of the whole app, its fixes and the five open choices; checked in the running Mac app and installed.
 - 2026-12-31: App icons on Windows, seen in the VM; the advice on Full Disk Access corrected (macOS 27 does not list Alpona by itself).
+- 2026-12-31: Sidebar and flower icons redrawn: round corners and ends, light fill.

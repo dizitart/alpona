@@ -287,97 +287,158 @@ pub fn ornament(page: Page, s: Scene, pose: Pose, b: Bounds<Pixels>, window: &mu
     }
 }
 
-/// Page signs on a grid of 20, as open lines and circles.
+/// Page signs on a grid of 20: soft lines over a light fill. Each line has its own corner radius,
+/// and one that ends where it starts is a closed shape.
 pub fn icon(p: Page, b: Bounds<Pixels>, color: Hsla, window: &mut Window) {
-    type Lines = &'static [&'static [(f32, f32)]];
+    type Lines = &'static [(f32, &'static [(f32, f32)])];
     let (lines, circles): (Lines, &[(f32, f32, f32)]) = match p {
         Page::Map => (
             &[
-                &[(10., 2.), (10., 7.)],
-                &[(12.6, 11.5), (17., 14.)],
-                &[(7.4, 11.5), (3., 14.)],
+                (0., &[(10., 2.2), (10., 7.)]),
+                (0., &[(12.6, 11.5), (16.8, 13.9)]),
+                (0., &[(7.4, 11.5), (3.2, 13.9)]),
             ],
-            &[(10., 10., 8.), (10., 10., 3.)],
+            &[(10., 10., 7.8), (10., 10., 3.)],
         ),
         Page::Smart => (
             // A broom.
             &[
-                &[(18., 2.), (10.8, 9.2)],
-                &[(8., 6.8), (13.2, 12.), (9., 18.5), (1.5, 11.), (8., 6.8)],
-                &[(9.2, 11.), (5.4, 14.8)],
+                (0., &[(17.8, 2.2), (11.6, 8.4)]),
+                (
+                    2.4,
+                    &[
+                        (8.4, 5.8),
+                        (14.2, 11.6),
+                        (9.6, 18.8),
+                        (1.2, 10.4),
+                        (8.4, 5.8),
+                    ],
+                ),
+                (0., &[(8.8, 11.2), (6.2, 13.8)]),
             ],
             &[],
         ),
         Page::Large => (
             &[
-                &[
-                    (4., 2.),
-                    (12., 2.),
-                    (16., 6.),
-                    (16., 18.),
-                    (4., 18.),
-                    (4., 2.),
-                ],
-                &[(7.5, 10.), (12.5, 10.)],
-                &[(7.5, 13.5), (12.5, 13.5)],
+                (
+                    3.,
+                    &[
+                        (3.6, 2.),
+                        (12.2, 2.),
+                        (16.4, 6.4),
+                        (16.4, 18.),
+                        (3.6, 18.),
+                        (3.6, 2.),
+                    ],
+                ),
+                (0., &[(7.4, 10.), (12.6, 10.)]),
+                (0., &[(7.4, 13.8), (10.8, 13.8)]),
             ],
             &[],
         ),
         Page::Dupes => (
             &[
-                &[(2., 2.), (13., 2.), (13., 13.), (2., 13.), (2., 2.)],
-                &[(16., 7.), (18., 7.), (18., 18.), (7., 18.), (7., 16.)],
+                (
+                    3.6,
+                    &[(2., 2.), (13.2, 2.), (13.2, 13.2), (2., 13.2), (2., 2.)],
+                ),
+                (
+                    3.6,
+                    &[(16.6, 6.8), (18., 6.8), (18., 18.), (6.8, 18.), (6.8, 16.6)],
+                ),
             ],
             &[],
         ),
         Page::Apps => (
             &[
-                &[(2., 2.), (8., 2.), (8., 8.), (2., 8.), (2., 2.)],
-                &[(12., 12.), (18., 12.), (18., 18.), (12., 18.), (12., 12.)],
-                &[(2., 12.), (8., 12.), (8., 18.), (2., 18.), (2., 12.)],
+                (2.4, &[(2., 2.), (8.2, 2.), (8.2, 8.2), (2., 8.2), (2., 2.)]),
+                (
+                    2.4,
+                    &[
+                        (11.8, 11.8),
+                        (18., 11.8),
+                        (18., 18.),
+                        (11.8, 18.),
+                        (11.8, 11.8),
+                    ],
+                ),
+                (
+                    2.4,
+                    &[(2., 11.8), (8.2, 11.8), (8.2, 18.), (2., 18.), (2., 11.8)],
+                ),
             ],
-            &[(15., 5., 3.2)],
+            &[(14.9, 5.1, 3.2)],
         ),
         Page::Startup => (
-            &[&[
-                (11., 1.5),
-                (4., 11.),
-                (9.5, 11.),
-                (8.5, 18.5),
-                (16., 8.5),
-                (10.5, 8.5),
-                (11., 1.5),
-            ]],
+            &[(
+                2.8,
+                &[
+                    (11.8, 0.6),
+                    (3., 11.6),
+                    (9.2, 11.6),
+                    (8.2, 19.4),
+                    (17., 8.4),
+                    (10.8, 8.4),
+                    (11.8, 0.6),
+                ],
+            )],
             &[],
         ),
         Page::Care => (
             &[
-                &[(2., 5.), (10.5, 5.)],
-                &[(15.5, 5.), (18., 5.)],
-                &[(2., 15.), (4.5, 15.)],
-                &[(9.5, 15.), (18., 15.)],
+                (0., &[(2., 5.4), (9.6, 5.4)]),
+                (0., &[(16., 5.4), (18., 5.4)]),
+                (0., &[(2., 14.6), (4., 14.6)]),
+                (0., &[(10.4, 14.6), (18., 14.6)]),
             ],
-            &[(13., 5., 2.5), (7., 15., 2.5)],
+            &[(12.8, 5.4, 3.), (7.2, 14.6, 3.)],
         ),
-        Page::History => (&[&[(10., 5.), (10., 10.), (13.5, 12.5)]], &[(10., 10., 8.)]),
+        Page::History => (
+            &[(1.2, &[(10., 5.6), (10., 10.4), (13.2, 12.2)])],
+            &[(10., 10., 7.8)],
+        ),
     };
     let u = f32::from(b.size.width) / 20.;
     let at = |(x, y): (f32, f32)| point(b.origin.x + px(x * u), b.origin.y + px(y * u));
-    let mut path = PathBuilder::stroke(px((1.7 * u).max(1.3)));
-    for l in lines {
-        path.move_to(at(l[0]));
-        for &p in &l[1..] {
-            path.line_to(at(p));
-        }
-        if l[0] == l[l.len() - 1] {
-            path.close();
-        }
+    // `d` from `a` on the way to `b`, at most half the way.
+    let toward = |a: (f32, f32), b: (f32, f32), d: f32| {
+        let k = (d / (b.0 - a.0).hypot(b.1 - a.1)).min(0.5);
+        (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k)
+    };
+    let mut fill = PathBuilder::fill();
+    let mut line = PathBuilder::stroke(px((1.9 * u).max(1.4)));
+    if let PathStyle::Stroke(s) = &mut line.style {
+        (s.line_cap, s.line_join) = (LineCap::Round, LineJoin::Round);
     }
-    for &(x, y, r) in circles {
-        round(&mut path, at((x, y)), r * u);
-    }
-    if let Ok(p) = path.build() {
-        window.paint_path(p, color);
+    let draw = |path: &mut PathBuilder, closed_only: bool| {
+        for &(r, l) in lines {
+            let n = l.len() - 1;
+            let closed = l[0] == l[n];
+            if closed_only && !closed {
+                continue;
+            }
+            path.move_to(at(if closed { toward(l[0], l[1], r) } else { l[0] }));
+            for i in 1..n + closed as usize {
+                let (corner, next) = (l[i], l[i % n + 1]);
+                path.line_to(at(toward(corner, l[i - 1], r)));
+                path.curve_to(at(toward(corner, next, r)), at(corner));
+            }
+            if closed {
+                path.close();
+            } else {
+                path.line_to(at(l[n]));
+            }
+        }
+        for &(x, y, r) in circles {
+            round(path, at((x, y)), r * u);
+        }
+    };
+    draw(&mut fill, true);
+    draw(&mut line, false);
+    for (path, color) in [(fill, color.opacity(0.28)), (line, color)] {
+        if let Ok(p) = path.build() {
+            window.paint_path(p, color);
+        }
     }
 }
 

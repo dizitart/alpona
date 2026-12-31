@@ -698,7 +698,7 @@ impl Ui {
                                     |_, _, _| (),
                                     move |b, _, window, _| scene::icon(p, b, ink, window),
                                 )
-                                .size(u(18.))
+                                .size(u(20.))
                                 .flex_none(),
                             )
                             .child(name)

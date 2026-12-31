@@ -262,7 +262,7 @@ pub fn icon(app: &App) -> Option<Vec<u8>> {
         return None;
     }
     let mut roots = vec![PathBuf::from("/usr/share")];
-    roots.extend(launcher.parent().and_then(Path::parent).map(Path::to_owned));
+    roots.extend(app.path.parent().and_then(Path::parent).map(Path::to_owned));
     roots
         .iter()
         .flat_map(|r| {

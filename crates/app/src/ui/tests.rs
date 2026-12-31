@@ -326,3 +326,144 @@ fn leftovers_show_after_an_uninstall(cx: &mut TestAppContext) {
         assert!(plan.items.iter().any(|i| i.path == cache), "{plan:?}");
     });
 }
+
+/// Tab must not reach the buttons behind the sheet, and messages must show on it.
+#[gpui::test]
+fn the_review_sheet_keeps_the_focus(cx: &mut TestAppContext) {
+    let h = Home::new("focus");
+    let (ui, cx) = window(&h, cx);
+    cx.simulate_keystrokes("enter down space secondary-r");
+    cx.run_until_parked();
+    let inside = |cx: &mut VisualTestContext| {
+        cx.update(|w, cx| ui.read(cx).sheet_focus.contains_focused(w, cx))
+    };
+    assert!(inside(cx));
+    for key in ["tab", "tab", "tab", "tab", "tab", "tab", "shift-tab"] {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        assert!(inside(cx), "{key} left the sheet");
+    }
+    cx.simulate_keystrokes("secondary-2");
+    assert!(ui.read_with(cx, |ui, _| ui.page == Page::Map));
+    cx.simulate_keystrokes("escape");
+    assert!(ui.read_with(cx, |ui, _| ui.review.is_none()));
+}
+
+/// What a stopped scan did not reach is not "hidden space".
+#[gpui::test]
+fn a_stopped_scan_claims_no_hidden_space(cx: &mut TestAppContext) {
+    let h = Home::new("stopped");
+    let (ui, cx) = window(&h, cx);
+    ui.update(cx, |ui, _| {
+        let v = ui.scanned.as_mut().unwrap();
+        (v.total, v.free) = (1 << 40, 0);
+        let scan = ui.scan.clone().unwrap();
+        assert!(ui.hidden(&scan.tree()) > 0);
+        ui.stop_scan();
+        assert_eq!(ui.hidden(&scan.tree()), 0);
+    });
+}
+
+#[gpui::test]
+fn snapshots_go_only_after_a_yes(cx: &mut TestAppContext) {
+    let h = Home::new("snapshots");
+    let (ui, cx) = window(&h, cx);
+    ui.update_in(cx, |ui, window, cx| {
+        ui.dry = false;
+        ui.remove_snapshots(window, cx);
+        assert!(ui.task.is_none());
+    });
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    ui.read_with(cx, |ui, _| assert!(ui.task.is_none()));
+}
+
+#[gpui::test]
+fn search_edits_like_a_text_field(cx: &mut TestAppContext) {
+    let h = Home::new("edit");
+    let (ui, cx) = window(&h, cx);
+    let text = |cx: &VisualTestContext| ui.read_with(cx, |ui, _| ui.query.clone());
+    cx.simulate_keystrokes("secondary-f");
+    cx.run_until_parked();
+    cx.write_to_clipboard(ClipboardItem::new_string("আলপনা\nb".into()));
+    cx.simulate_keystrokes("secondary-v");
+    assert_eq!(text(cx), "আলপনা b");
+    cx.simulate_keystrokes("left backspace backspace home delete");
+    assert_eq!(text(cx), "লপনb");
+    cx.simulate_keystrokes("shift-right secondary-x end secondary-v");
+    assert_eq!(text(cx), "পনbল");
+    cx.simulate_keystrokes("secondary-a backspace");
+    assert_eq!(text(cx), "");
+    // An input method composes "ni", then replaces it.
+    cx.update(|w, cx| {
+        ui.update(cx, |ui, cx| {
+            ui.replace_and_mark_text_in_range(None, "ni", Some(2..2), w, cx);
+            assert_eq!(ui.marked_text_range(w, cx), Some(0..2));
+            ui.replace_text_in_range(None, "你😀", w, cx);
+            assert_eq!(ui.selected_text_range(false, w, cx).unwrap().range, 3..3);
+        })
+    });
+    assert_eq!(text(cx), "你😀");
+}
+
+#[gpui::test]
+fn the_item_menu_ticks_only_when_asked(cx: &mut TestAppContext) {
+    let h = Home::new("menu");
+    let (ui, cx) = window(&h, cx);
+    cx.simulate_keystrokes("enter shift-f10"); // a.mov
+    cx.run_until_parked();
+    ui.read_with(cx, |ui, _| {
+        assert!(ui.menu.is_some() && ui.picked.is_empty())
+    });
+    cx.simulate_keystrokes("escape");
+    ui.read_with(cx, |ui, _| {
+        assert!(ui.menu.is_none() && ui.picked.is_empty())
+    });
+    let b = ui.read_with(cx, |ui, _| ui.map_bounds.get());
+    let p = point(
+        b.center().x + px(map::radius(b) * 0.05),
+        b.center().y - px(map::radius(b) * 0.36),
+    );
+    cx.simulate_mouse_down(p, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(p, MouseButton::Right, Modifiers::default());
+    ui.read_with(cx, |ui, _| {
+        assert!(ui.menu.is_some() && ui.picked.is_empty())
+    });
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("shift-f10 enter");
+    ui.read_with(cx, |ui, _| {
+        assert!(ui.menu.is_none());
+        assert!(ui.picked.contains_key(&h.0.join("Movies/a.mov")));
+    });
+}
+
+#[gpui::test]
+fn text_size_is_kept_and_fits_the_window(cx: &mut TestAppContext) {
+    let h = Home::new("size");
+    let (ui, cx) = window(&h, cx);
+    ui.update(cx, |ui, _| ui.zoom_wish = 1.);
+    cx.simulate_resize(size(px(1880.), px(1240.)));
+    cx.simulate_keystrokes("secondary-= secondary-=");
+    cx.run_until_parked();
+    assert_eq!(ui.read_with(cx, |ui, _| ui.zoomed), 1.25);
+    assert_eq!(
+        fs::read_to_string(h.0.join("data/text-size")).unwrap(),
+        "1.25"
+    );
+    // A small window gets what fits.
+    cx.simulate_resize(size(px(940.), px(620.)));
+    cx.run_until_parked();
+    ui.read_with(cx, |ui, _| {
+        assert_eq!((ui.zoom_wish, ui.zoomed), (1.25, 1.))
+    });
+    cx.simulate_keystrokes("secondary-0");
+    assert_eq!(ui.read_with(cx, |ui, _| ui.zoom_wish), 1.);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn parts_of_apps_are_not_large_files() {
+    assert!(in_app(Path::new("/Applications/X.app/Contents/big.bin")));
+    assert!(!in_app(Path::new("/Users/a/Movies/my.application/big.mov")));
+    assert!(!in_app(Path::new("/Users/a/Downloads/X.app")));
+}

@@ -423,6 +423,14 @@ pub fn reduced_motion() -> bool {
     on == 0
 }
 
+/// "Text size" in the accessibility settings; 1 is normal.
+pub fn text_scale() -> f32 {
+    windows_registry::CURRENT_USER
+        .open(r"Software\Microsoft\Accessibility")
+        .and_then(|k| k.get_u32("TextScaleFactor"))
+        .map_or(1., |percent| percent as f32 / 100.)
+}
+
 const PIPE: &str = r"\\.\pipe\alpona-";
 
 /// Runs this program as administrator. Its answer comes back through a pipe, because an elevated

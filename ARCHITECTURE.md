@@ -84,6 +84,8 @@ Redrawn on 2026-12-23: the owner found the first, neutral look bland and asked f
 - **Colour:** the map's top folders take festival powders (marigold, vermilion, lotus, violet, sky, peacock, leaf, turmeric); children are lighter tints.
 - **Layout:** pages with nothing to show yet have a headline, the flower and one round button. The map page keeps map left, list right, collector below.
 - **Type:** Avenir Next for headlines and big numbers, the system font for the rest.
+- **Text size:** pages give sizes in `u()`, which follows the text size; it starts from the system's setting (Windows, GNOME), changes with Cmd/Ctrl and + or -, and never grows past what leaves 940x620 units of room.
+
 - **Motion:** petals open and colours glide when a page opens, map rings unfold, big numbers count up, the flower turns faster while work runs. Idle motion is capped at 30 fps and runs only in the front window. Reduced motion turns all of it off.
 - **Cost (M2 Pro):** 3 to 4% of one core while a flower is on screen in the front window, none in the background, 45 MB.
 - **Words:** say what happens. "Move 214 items to Trash, frees 8.2 GB when emptied", never "Optimise".

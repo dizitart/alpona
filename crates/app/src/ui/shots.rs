@@ -69,6 +69,13 @@ pub fn shots() {
     shot(&mut cx, "3-map-hover");
     cx.update(|cx| {
         ui.update(cx, |ui, cx| {
+            let id = ui.rows[2];
+            ui.open_menu(point(px(520.), px(300.)), id, cx);
+        })
+    });
+    shot(&mut cx, "3-map-menu");
+    cx.update(|cx| {
+        ui.update(cx, |ui, cx| {
             ui.relayout();
             ui.smart_scan(cx);
         })

@@ -15,9 +15,11 @@ Version 0.2.0 is published at `github.com/dizitart/alpona`; it is the first publ
 
 **Updating was tested on 2026-12-23** from 0.1.9 to 0.2.0: Mac app, Linux program (Ubuntu Arm), `.deb` (Ubuntu 24.04) and `.rpm` (Fedora) in containers without the password window, Windows installer by clicking on x64 and Arm.
 
-**Never run for real:** the administrator path on any system, startup on/off, most maintenance tasks, freeing purgeable space on a real disk, screen readers, putting files back from the Store package.
+**Never run for real:** the administrator path on any system, startup on/off, most maintenance tasks, freeing purgeable space on a real disk, screen readers (only the labels were read on the Mac), the text size setting on Windows and Linux, putting files back from the Store package.
 
 **Watch:** `every_page_draws` failed once early on and has passed since; the cause was not proven. Under heavy load the Windows VM refuses new SSH logins; keep one connection open (`ssh -M`).
+
+**Not released (on `main`, after 0.2.0):** the interface work of 2026-12-31: review fixes, item menu, real search field, text size, startup names, broom icon. Report: `.unslop-anything/visits/`. The next release needs new site and Store pictures (they show the old Smart Scan icon) and a manual update (item menu, text size keys, search).
 
 ## Open questions for the human
 - Microsoft Store: reserve the name and make the first submission (guide), then add the four secrets and `STORE_PRODUCT_ID`.
@@ -38,3 +40,4 @@ Version 0.2.0 is published at `github.com/dizitart/alpona`; it is the first publ
 - 2026-12-23: `alpona.dizitart.com` is live; the dizitart.com listing is published.
 - 2026-12-23: Homebrew cask and its workflow; the site got dark mode, questions, data for search engines, Discord and Kruftle links.
 - 2026-12-23: Guides, comparison page (facts checked that day; prices age) and a light and dark switch on the site; the tap updates its own cask.
+- 2026-12-31: Interface review of the whole app, its fixes and the five open choices; checked in the running Mac app and installed.

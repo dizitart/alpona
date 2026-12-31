@@ -763,7 +763,7 @@ impl Plan {
             }
         }
         plan.items
-            .sort_by_key(|i| std::cmp::Reverse(i.measure.size));
+            .sort_by_key(|i| std::cmp::Reverse(i.measure.freed));
         plan
     }
 

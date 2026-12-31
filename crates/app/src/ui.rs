@@ -27,12 +27,33 @@ use std::{
 
 mod pages;
 mod scene;
+mod search;
 #[cfg(feature = "shots")]
 pub mod shots;
 #[cfg(test)]
 mod tests;
 
-actions!(alpona, [Quit, NextStop, PrevStop, Look]);
+actions!(
+    alpona,
+    [
+        Quit,
+        Hide,
+        HideOthers,
+        Minimise,
+        CloseWindow,
+        NextStop,
+        PrevStop,
+        Look,
+        Larger,
+        Smaller,
+        NormalSize,
+        Cut,
+        Copy,
+        Paste,
+        SelectAll,
+        OpenMenu
+    ]
+);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Page {
@@ -56,6 +77,16 @@ pub const PAGES: [(Page, &str); 8] = [
     (Page::Care, "Maintenance"),
     (Page::History, "History"),
 ];
+
+/// A line of the map's menu.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Act {
+    Open,
+    Tick,
+    Look,
+    Show,
+    Copy,
+}
 
 /// Work that runs away from the window's thread.
 #[derive(Default)]
@@ -101,6 +132,10 @@ const COMPUTER: &str = if MAC {
     "computer"
 };
 
+/// The smallest window that shows everything at the normal text size.
+const LEAST: (f32, f32) = (940., 620.);
+const ZOOMS: [f32; 6] = [1., 1.1, 1.25, 1.5, 1.75, 2.];
+
 /// Names an uninstall in `Ui::task`.
 const REMOVE: &str = "Uninstall";
 /// Where the search for a new version stands.
@@ -125,6 +160,8 @@ pub struct Ui {
     data: PathBuf,
     focus: FocusHandle,
     search_focus: FocusHandle,
+    /// The review sheet. Tab stays inside it while it is open.
+    sheet_focus: FocusHandle,
     page: Page,
     /// The page before this one, and when this one opened: colours glide between them.
     from: Page,
@@ -133,6 +170,9 @@ pub struct Ui {
     /// This window is in front. Nothing moves by itself otherwise.
     active: bool,
     room: Size<Pixels>,
+    /// The text size asked for, and the one that fits this window.
+    zoom_wish: f32,
+    zoomed: f32,
     /// While set, nothing in this window can change the user's files. Updating Alpona itself still works.
     dry: bool,
     news: News,
@@ -153,6 +193,9 @@ pub struct Ui {
     cursor: usize,
     list: UniformListScrollHandle,
     query: String,
+    edit: search::Edit,
+    /// The menu of one map item: where it opened, the item, and the marked line.
+    menu: Option<(Point<Pixels>, u32, usize)>,
     arcs: Rc<Vec<map::Arc>>,
     hover: Option<map::What>,
     hover_seen: Option<map::What>,
@@ -180,6 +223,8 @@ pub struct Ui {
     space: Load<Space>,
     task: Option<(&'static str, Load<Result<String, String>>)>,
     history: Vec<Record>,
+    /// For each line of the history: the item can still go back.
+    can_return: Vec<bool>,
     review: Option<Review>,
     note: Option<String>,
 }
@@ -188,13 +233,37 @@ pub fn open() {
     gpui_platform::application().run(|cx: &mut App| {
         cx.bind_keys(keys());
         cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.set_menus([Menu::new("Alpona").items([MenuItem::action("Quit Alpona", Quit)])]);
+        cx.on_action(|_: &Hide, cx| cx.hide());
+        cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+        cx.set_menus([
+            Menu::new("Alpona").items([
+                MenuItem::action("Hide Alpona", Hide),
+                MenuItem::action("Hide Others", HideOthers),
+                MenuItem::separator(),
+                MenuItem::action("Quit Alpona", Quit),
+            ]),
+            Menu::new("Edit").items([
+                MenuItem::os_action("Cut", Cut, OsAction::Cut),
+                MenuItem::os_action("Copy", Copy, OsAction::Copy),
+                MenuItem::os_action("Paste", Paste, OsAction::Paste),
+                MenuItem::os_action("Select All", SelectAll, OsAction::SelectAll),
+            ]),
+            Menu::new("View").items([
+                MenuItem::action("Larger Text", Larger),
+                MenuItem::action("Smaller Text", Smaller),
+                MenuItem::action("Normal Text Size", NormalSize),
+            ]),
+            Menu::new("Window").items([
+                MenuItem::action("Minimise", Minimise),
+                MenuItem::action("Close", CloseWindow),
+            ]),
+        ]);
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let bounds = Bounds::centered(None, size(px(1180.), px(780.)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(940.), px(620.))),
+                window_min_size: Some(size(px(LEAST.0), px(LEAST.1))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("Alpona".into()),
                     appears_transparent: MAC,
@@ -210,6 +279,7 @@ pub fn open() {
                 let ui = cx.new(|cx| Ui::new(alpona_core::home(), cli::data_dir(), window, cx));
                 ui.update(cx, |ui, cx| {
                     ui.follow_window(window, cx);
+                    ui.make_room(window, cx);
                     if ui.look {
                         ui.look_for_update(false, cx);
                     }
@@ -222,18 +292,62 @@ pub fn open() {
     });
 }
 
-fn keys() -> [KeyBinding; 4] {
+fn keys() -> Vec<KeyBinding> {
     let (quit, look) = if MAC {
         ("cmd-q", "cmd-y")
     } else {
         ("ctrl-q", "ctrl-y")
     };
-    [
+    let mut keys = vec![
         KeyBinding::new(quit, Quit, None),
         KeyBinding::new("tab", NextStop, None),
         KeyBinding::new("shift-tab", PrevStop, None),
         KeyBinding::new(look, Look, None),
-    ]
+    ];
+    let field = Some("Search");
+    let k = |mac, other| if MAC { mac } else { other };
+    keys.extend([
+        KeyBinding::new(k("cmd-=", "ctrl-="), Larger, None),
+        KeyBinding::new(k("cmd-+", "ctrl-+"), Larger, None),
+        // How that arrives from a US keyboard.
+        KeyBinding::new(k("cmd-shift-=", "ctrl-shift-="), Larger, None),
+        KeyBinding::new(k("cmd--", "ctrl--"), Smaller, None),
+        KeyBinding::new(k("cmd-0", "ctrl-0"), NormalSize, None),
+        KeyBinding::new(k("cmd-x", "ctrl-x"), Cut, field),
+        KeyBinding::new(k("cmd-c", "ctrl-c"), Copy, field),
+        KeyBinding::new(k("cmd-v", "ctrl-v"), Paste, field),
+        KeyBinding::new(k("cmd-a", "ctrl-a"), SelectAll, field),
+        KeyBinding::new("shift-f10", OpenMenu, None),
+        KeyBinding::new("menu", OpenMenu, None),
+    ]);
+    if MAC {
+        keys.extend([
+            KeyBinding::new("cmd-h", Hide, None),
+            KeyBinding::new("alt-cmd-h", HideOthers, None),
+            KeyBinding::new("cmd-m", Minimise, None),
+            KeyBinding::new("cmd-w", CloseWindow, None),
+        ]);
+    }
+    keys
+}
+
+/// The text size chosen for the whole system. macOS has none for apps like this one.
+fn text_scale() -> f32 {
+    #[cfg(windows)]
+    return alpona_core::win::text_scale();
+    #[cfg(unix)]
+    {
+        if MAC {
+            return 1.;
+        }
+        let args = ["get", "org.gnome.desktop.interface", "text-scaling-factor"];
+        let out = std::process::Command::new("/usr/bin/gsettings")
+            .args(args)
+            .output();
+        out.ok()
+            .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse().ok())
+            .unwrap_or(1.)
+    }
 }
 
 fn reduced_motion() -> bool {
@@ -253,10 +367,23 @@ fn reduced_motion() -> bool {
     }
 }
 
+/// A part of a Mac app. The app breaks without it; the Apps page removes the whole.
+fn in_app(p: &Path) -> bool {
+    MAC && p
+        .ancestors()
+        .skip(1)
+        .any(|a| a.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")))
+}
+
 impl Ui {
     pub fn new(home: PathBuf, data: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        let zoom = std::fs::read_to_string(data.join("text-size"))
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+            .unwrap_or_else(text_scale)
+            .clamp(ZOOMS[0], ZOOMS[ZOOMS.len() - 1]);
         // A pressed button often vanishes with what it did; without this no key would work after it.
         cx.on_focus_lost(window, |ui, window, cx| window.focus(&ui.focus, cx))
             .detach();
@@ -269,17 +396,21 @@ impl Ui {
             access: system::full_disk_access(),
             still: cx.reduce_motion() || reduced_motion(),
             volumes: system::volumes(),
-            history: history(&data.join("history.jsonl")),
+            history: vec![],
+            can_return: vec![],
             home,
             data,
             focus,
             search_focus: cx.focus_handle(),
+            sheet_focus: cx.focus_handle(),
             page: Page::Map,
             from: Page::Map,
             entered: Instant::now(),
             born: Instant::now(),
             active: true,
             room: Size::default(),
+            zoom_wish: zoom,
+            zoomed: 1.,
             scan: None,
             scanned: None,
             started: Instant::now(),
@@ -288,6 +419,8 @@ impl Ui {
             cursor: 0,
             list: UniformListScrollHandle::new(),
             query: String::new(),
+            edit: search::Edit::default(),
+            menu: None,
             arcs: Rc::default(),
             hover: None,
             hover_seen: None,
@@ -315,6 +448,52 @@ impl Ui {
             review: None,
             note: None,
         }
+    }
+
+    /// The wanted text size, or less if the window has no room for it.
+    fn fitting(&self) -> f32 {
+        let (w, h) = (f32::from(self.room.width), f32::from(self.room.height));
+        self.zoom_wish.min(w / LEAST.0).min(h / LEAST.1).max(1.)
+    }
+
+    /// Makes the window large enough for the text, as far as the screen goes.
+    fn make_room(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(screen) = window.display(cx).map(|d| d.visible_bounds().size) else {
+            return;
+        };
+        let now = window.viewport_size();
+        let want = size(
+            now.width
+                .max(px(LEAST.0 * self.zoom_wish))
+                .min(screen.width),
+            now.height
+                .max(px(LEAST.1 * self.zoom_wish))
+                .min(screen.height),
+        );
+        if want.width > now.width || want.height > now.height {
+            window.resize(want);
+        }
+    }
+
+    /// One step larger (1), smaller (-1) or back to normal (0).
+    fn set_zoom(&mut self, step: i32, window: &mut Window, cx: &mut Context<Self>) {
+        let now = self.zoom_wish;
+        self.zoom_wish = match step {
+            0 => 1.,
+            1.. => ZOOMS.into_iter().find(|z| *z > now + 0.01).unwrap_or(now),
+            _ => ZOOMS
+                .into_iter()
+                .rev()
+                .find(|z| *z < now - 0.01)
+                .unwrap_or(1.),
+        };
+        let saved = std::fs::create_dir_all(&self.data)
+            .and_then(|()| std::fs::write(self.data.join("text-size"), self.zoom_wish.to_string()));
+        if let Err(e) = saved {
+            self.note = Some(format!("This choice lasts until you quit: {e}"));
+        }
+        self.make_room(window, cx);
+        cx.notify();
     }
 
     fn follow_window(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -414,10 +593,15 @@ impl Ui {
         self.scan.as_ref().is_some_and(|s| !s.done.load(Relaxed))
     }
 
+    /// The user stopped the scan, so its totals are too low.
+    fn stopped(&self) -> bool {
+        self.scan.as_ref().is_some_and(|s| s.cancel.load(Relaxed))
+    }
+
     /// Used space that the scan did not find. Known only for a whole disk that is fully scanned.
     fn hidden(&self, tree: &Tree) -> u64 {
         match (&self.scanned, self.scanning()) {
-            (Some(v), false) if v.total > 0 => {
+            (Some(v), false) if v.total > 0 && !self.stopped() => {
                 (v.total - v.free).saturating_sub(tree.nodes[0].size)
             }
             _ => 0,
@@ -425,6 +609,8 @@ impl Ui {
     }
 
     fn relayout(&mut self) {
+        // The tree may have changed under it.
+        self.menu = None;
         let Some(scan) = &self.scan else { return };
         let tree = scan.tree();
         let hidden = if self.at == 0 { self.hidden(&tree) } else { 0 };
@@ -565,6 +751,7 @@ impl Ui {
         if self.picked.is_empty() || self.review.is_some() {
             return;
         }
+        self.note = None;
         let groups = self.dupes.get();
         let picks: Vec<Pick> = self
             .picked
@@ -764,7 +951,7 @@ impl Ui {
         {
             self.show_leftovers(app, cx);
         }
-        self.history = history(&self.data.join("history.jsonl"));
+        self.read_history();
         self.refresh_large();
         self.relayout();
     }
@@ -791,6 +978,23 @@ impl Ui {
         .detach();
     }
 
+    fn read_history(&mut self) {
+        self.history = history(&self.data.join("history.jsonl"));
+        self.see_returns();
+    }
+
+    fn see_returns(&mut self) {
+        self.can_return = self
+            .history
+            .iter()
+            .take(pages::PAST)
+            .map(|r| {
+                let o = &r.outcome;
+                o.status == Status::Done && o.trashed_to.is_some() && !o.path.exists()
+            })
+            .collect();
+    }
+
     fn put_back(&mut self, i: usize, cx: &mut Context<Self>) {
         if self.dry {
             self.note =
@@ -802,6 +1006,7 @@ impl Ui {
             Ok(()) => format!("Restored {}", o.path.display()),
             Err(e) => format!("Not restored: {e}. You can still find it in the {TRASH}."),
         });
+        self.see_returns();
         cx.notify();
     }
 
@@ -929,7 +1134,7 @@ impl Ui {
         match page {
             Page::Apps if matches!(self.apps, Load::None) => self.load_apps(cx),
             Page::Startup => self.load_startup(cx),
-            Page::History => self.history = history(&self.data.join("history.jsonl")),
+            Page::History => self.read_history(),
             _ => {}
         }
         cx.notify();
@@ -996,7 +1201,7 @@ impl Ui {
                         used,
                     })
             })
-            .filter(|b| protected(&b.path, &self.home).is_none())
+            .filter(|b| protected(&b.path, &self.home).is_none() && !in_app(&b.path))
             .collect();
         drop(t);
         v.sort_by_key(|b| std::cmp::Reverse(b.size));
@@ -1200,7 +1405,7 @@ impl Ui {
             self.note = Some(format!(
                 "Dry run is on. Would turn {} {}.",
                 if s.enabled { "off" } else { "on" },
-                s.label
+                s.name()
             ));
         } else if let Err(e) = apps::set_startup(&s, !s.enabled) {
             self.note = Some(e);
@@ -1247,6 +1452,27 @@ impl Ui {
             if answer.await == Ok(0) {
                 ui.update(cx, |ui, cx| ui.work(PURGE, move || space::purge(bytes), cx))
                     .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Snapshots cannot be brought back, so this asks first.
+    fn remove_snapshots(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let task = space::snapshot_task();
+        if self.dry {
+            return self.run_task(task, cx);
+        }
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            "Remove local Time Machine snapshots?",
+            Some("You can no longer restore files from them. Backups on your backup disk stay."),
+            &["Remove", "Cancel"],
+            cx,
+        );
+        cx.spawn(async move |ui, cx| {
+            if answer.await == Ok(0) {
+                ui.update(cx, |ui, cx| ui.run_task(task, cx)).ok();
             }
         })
         .detach();
@@ -1316,9 +1542,39 @@ impl Ui {
 
     // ------------------------------------------------------------ keys
 
+    /// Tab and Shift-Tab. An open review sheet keeps the focus to itself.
+    fn step(&self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        for _ in 0..5000 {
+            if back {
+                window.focus_prev(cx);
+            } else {
+                window.focus_next(cx);
+            }
+            let inside = !self.sheet_focus.is_focused(window)
+                && self.sheet_focus.contains_focused(window, cx);
+            if self.review.is_none() || inside {
+                break;
+            }
+        }
+    }
+
     fn on_key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &e.keystroke;
+        if let Some((_, id, at)) = self.menu {
+            let n = self.menu_items(id).len();
+            match k.key.as_str() {
+                "down" => self.menu.as_mut().unwrap().2 = (at + 1) % n,
+                "up" => self.menu.as_mut().unwrap().2 = (at + n - 1) % n,
+                "enter" | "space" => self.menu_pick(at, window, cx),
+                _ => self.menu = None,
+            }
+            cx.stop_propagation();
+            return cx.notify();
+        }
         if k.modifiers.secondary(cx) {
+            if self.review.is_some() {
+                return;
+            }
             match k.key.as_str() {
                 "r" => self.start_review(cx),
                 "f" => {
@@ -1348,18 +1604,18 @@ impl Ui {
             return cx.notify();
         }
         if self.search_focus.is_focused(window) {
-            // ponytail: plain typing only, no cursor movement or input methods; use an InputHandler if asked.
-            match k.key.as_str() {
-                "backspace" => drop(self.query.pop()),
-                "enter" | "down" => window.focus(&self.focus, cx),
-                _ => match &k.key_char {
-                    Some(c) if !k.modifiers.control => self.query.push_str(c),
-                    _ => return,
-                },
+            let used = match k.key.as_str() {
+                "enter" | "down" => {
+                    window.focus(&self.focus, cx);
+                    true
+                }
+                _ => self.search_key(k, cx),
+            };
+            if used {
+                cx.stop_propagation();
+                cx.notify();
             }
-            self.cursor = 0;
-            self.relayout();
-            return cx.notify();
+            return;
         }
         // Buttons handle their own Enter and Space.
         if self.page != Page::Map || self.review.is_some() || !self.focus.is_focused(window) {
@@ -1377,6 +1633,66 @@ impl Ui {
         self.hover = self.rows.get(self.cursor).map(|&r| map::What::Node(r));
         self.list
             .scroll_to_item(self.cursor, ScrollStrategy::Nearest);
+        cx.notify();
+    }
+
+    /// What can be done with one item of the map.
+    fn menu_items(&self, id: u32) -> Vec<(&'static str, Act)> {
+        let Some(scan) = &self.scan else {
+            return vec![];
+        };
+        let (dir, path) = {
+            let t = scan.tree();
+            (t.nodes[id as usize].kind == Kind::Dir, t.path(id))
+        };
+        let mut v = Vec::new();
+        if dir {
+            v.push(("Open", Act::Open));
+        }
+        v.push(if self.picked.contains_key(&path) {
+            ("Untick", Act::Tick)
+        } else {
+            ("Tick to remove", Act::Tick)
+        });
+        if MAC {
+            v.push(("Quick Look", Act::Look));
+        }
+        v.push((
+            if MAC {
+                "Show in Finder"
+            } else if WINDOWS {
+                "Show in File Explorer"
+            } else {
+                "Show in file manager"
+            },
+            Act::Show,
+        ));
+        v.push(("Copy path", Act::Copy));
+        v
+    }
+
+    fn open_menu(&mut self, at: Point<Pixels>, id: u32, cx: &mut Context<Self>) {
+        self.menu = Some((at, id, 0));
+        cx.notify();
+    }
+
+    fn menu_pick(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, id, _)) = self.menu.take() else {
+            return;
+        };
+        let act = self.menu_items(id).get(i).map(|x| x.1);
+        let (Some(act), Some((path, _))) = (act, self.node_path(id)) else {
+            return;
+        };
+        match act {
+            Act::Open => self.go(id, cx),
+            Act::Tick => self.toggle_node(id, cx),
+            Act::Look => window.preview_file(&path, &Look),
+            Act::Show => cx.reveal_path(&path),
+            Act::Copy => {
+                cx.write_to_clipboard(ClipboardItem::new_string(path.display().to_string()))
+            }
+        }
         cx.notify();
     }
 

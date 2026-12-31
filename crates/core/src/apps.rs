@@ -44,6 +44,17 @@ pub struct Startup {
     pub system: bool,
 }
 
+impl Startup {
+    /// The app the program sits in, where the path names one; else the label.
+    pub fn name(&self) -> &str {
+        self.program
+            .split('/')
+            .find_map(|part| part.strip_suffix(".app"))
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&self.label)
+    }
+}
+
 fn guess(path: PathBuf, why: &str) -> Pick {
     Pick {
         path,
@@ -340,4 +351,20 @@ fn preview_lists_packages() {
     let apt = "Reading...\nPurg draw [1.0]\nPurg draw-data* [1.0]\nInst x";
     assert_eq!(preview_text(apt), "Packages that go: draw, draw-data*");
     assert_eq!(preview_text(" table\n"), "table");
+}
+
+#[cfg(test)]
+#[test]
+fn startup_items_carry_the_name_of_their_app() {
+    let item = |program: &str| Startup {
+        label: "com.example.agent".into(),
+        program: program.into(),
+        path: PathBuf::new(),
+        enabled: true,
+        system: false,
+    };
+    let inner = "/Applications/Big One.app/Contents/Helpers/Small.app/Contents/MacOS/x";
+    assert_eq!(item(inner).name(), "Big One");
+    // A plain tool says nothing about whose it is.
+    assert_eq!(item("/usr/bin/rsync").name(), "com.example.agent");
 }

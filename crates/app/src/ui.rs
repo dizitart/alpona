@@ -1241,9 +1241,11 @@ impl Ui {
                 let icons = all
                     .iter()
                     .map(|a| {
-                        let data = apps::icon(&a.path)?;
+                        let data = apps::icon(a)?;
                         let kind = if data.starts_with(b"\x89PNG") {
                             ImageFormat::Png
+                        } else if data.starts_with(b"BM") {
+                            ImageFormat::Bmp
                         } else {
                             ImageFormat::Svg
                         };

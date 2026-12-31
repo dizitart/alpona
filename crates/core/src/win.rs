@@ -12,9 +12,13 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::*,
+    Graphics::Gdi::*,
     Storage::FileSystem::*,
     System::{Diagnostics::ToolHelp::*, Pipes::*, Threading::*},
-    UI::Shell::*,
+    UI::{
+        Shell::*,
+        WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO},
+    },
 };
 
 const SHARE_ALL: u32 = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
@@ -411,6 +415,89 @@ pub fn run(program: &str, args: &str) -> Result<u32, String> {
 pub fn use_console() {
     use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
     unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+}
+
+/// One icon of a program or `.ico` file, as a BMP with transparency.
+pub fn icon(file: &Path, index: i32) -> Option<Vec<u8>> {
+    const SIDE: i32 = 96;
+    // The file's own check keeps Windows from looking for a bare name in other folders.
+    if !file.is_absolute() || !file.is_file() {
+        return None;
+    }
+    let mut icon = null_mut();
+    let r = unsafe {
+        SHDefExtractIconW(
+            wide(file).as_ptr(),
+            index,
+            0,
+            &mut icon,
+            null_mut(),
+            SIDE as u32,
+        )
+    };
+    if r != 0 || icon.is_null() {
+        return None;
+    }
+    let head = BITMAPV4HEADER {
+        bV4Size: size_of::<BITMAPV4HEADER>() as u32,
+        bV4Width: SIDE,
+        bV4Height: SIDE,
+        bV4Planes: 1,
+        bV4BitCount: 32,
+        bV4V4Compression: BI_BITFIELDS,
+        bV4RedMask: 0xff0000,
+        bV4GreenMask: 0xff00,
+        bV4BlueMask: 0xff,
+        bV4AlphaMask: 0xff000000,
+        ..Default::default()
+    };
+    let pixels = |b: HBITMAP| {
+        let mut v = vec![0u8; (SIDE * SIDE * 4) as usize];
+        // Windows writes into the header it is given.
+        let mut h = head;
+        let n = unsafe {
+            let dc = CreateCompatibleDC(null_mut());
+            let to = (&raw mut h).cast();
+            let n = GetDIBits(
+                dc,
+                b,
+                0,
+                SIDE as u32,
+                v.as_mut_ptr().cast(),
+                to,
+                DIB_RGB_COLORS,
+            );
+            DeleteDC(dc);
+            n
+        };
+        (n == SIDE).then_some(v)
+    };
+    let mut parts = ICONINFO::default();
+    let got = unsafe { GetIconInfo(icon, &mut parts) } != 0;
+    let (color, mask) = (pixels(parts.hbmColor), pixels(parts.hbmMask));
+    unsafe {
+        if got {
+            DeleteObject(parts.hbmColor);
+            DeleteObject(parts.hbmMask);
+        }
+        DestroyIcon(icon);
+    }
+    let mut color = color?;
+    // Old icons have no transparency of their own; the mask is white where nothing shows.
+    if color.chunks(4).all(|p| p[3] == 0) {
+        for (p, m) in color.chunks_mut(4).zip(mask?.chunks(4)) {
+            p[3] = !m[0];
+        }
+    }
+    let start = 14 + size_of::<BITMAPV4HEADER>() as u32;
+    let mut out = b"BM".to_vec();
+    for n in [start + color.len() as u32, 0, start] {
+        out.extend(n.to_le_bytes());
+    }
+    let h = (&raw const head).cast::<u8>();
+    out.extend(unsafe { std::slice::from_raw_parts(h, size_of::<BITMAPV4HEADER>()) });
+    out.extend(color);
+    Some(out)
 }
 
 /// "Animation effects" is off in the accessibility settings.

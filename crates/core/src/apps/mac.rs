@@ -15,7 +15,8 @@ fn info(app: &Path) -> Option<plist::Dictionary> {
 }
 
 /// The app's picture as PNG, about 128 pixels wide. `None` when it is not a plain icon file.
-pub fn icon(app: &Path) -> Option<Vec<u8>> {
+pub fn icon(app: &App) -> Option<Vec<u8>> {
+    let app = &app.path;
     let d = info(app)?;
     let name = d.get("CFBundleIconFile")?.as_string()?;
     let res = app.join("Contents/Resources");

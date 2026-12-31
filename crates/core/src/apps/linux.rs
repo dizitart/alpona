@@ -248,8 +248,8 @@ fn size_of(s: &str) -> u64 {
 }
 
 /// The app's icon, as PNG or SVG.
-pub fn icon(launcher: &Path) -> Option<Vec<u8>> {
-    let text = std::fs::read_to_string(launcher).ok()?;
+pub fn icon(app: &App) -> Option<Vec<u8>> {
+    let text = std::fs::read_to_string(&app.path).ok()?;
     let name = *entry(&text).get("Icon")?;
     if name.starts_with('/') {
         return if name.ends_with(".png") || name.ends_with(".svg") {

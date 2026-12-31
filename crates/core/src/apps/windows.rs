@@ -79,9 +79,74 @@ fn split(command: &str) -> Vec<String> {
     [program.to_owned(), rest.trim().to_owned()].into()
 }
 
-/// Icons sit inside programs; the list shows a letter instead.
-pub fn icon(_: &Path) -> Option<Vec<u8>> {
-    None
+/// The app's icon as BMP. Icons sit inside programs, and the uninstall entry says in which.
+pub fn icon(app: &App) -> Option<Vec<u8>> {
+    let noted = |root: &Key, path: String, value: &str| {
+        let (file, index) = icon_place(&root.open(path).ok()?.get_string(value).ok()?);
+        crate::win::icon(&file, index)
+    };
+    [
+        (LOCAL_MACHINE, UNINSTALL),
+        (LOCAL_MACHINE, UNINSTALL32),
+        (CURRENT_USER, UNINSTALL),
+    ]
+    .into_iter()
+    .find_map(|(root, path)| noted(root, format!("{path}\\{}", app.id), "DisplayIcon"))
+    // Windows Installer keeps its own list.
+    .or_else(|| {
+        let path = format!(r"Software\Classes\Installer\Products\{}", packed(&app.id)?);
+        noted(LOCAL_MACHINE, path, "ProductIcon")
+    })
+    // No note: a program with the app's name, in the app's folder.
+    .or_else(|| {
+        let mine = names(&app.name);
+        let hit = |p: &Path| mine.contains(&plain(&name_of(p)));
+        let mut dirs = vec![app.path.clone()];
+        dirs.extend(
+            program_dirs(&crate::home())
+                .iter()
+                .flat_map(|d| list(d))
+                .filter(|p| hit(p)),
+        );
+        dirs.iter()
+            .filter(|d| d.is_absolute())
+            .flat_map(|d| list(d))
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")))
+            .find(|p| hit(&p.with_extension("")))
+            .and_then(|p| crate::win::icon(&p, 0))
+    })
+}
+
+/// Splits `"C:\a b.exe",1` into the file and the number of the icon in it.
+fn icon_place(note: &str) -> (PathBuf, i32) {
+    let note = note.trim();
+    let (file, index) = note
+        .rsplit_once(',')
+        .and_then(|(f, i)| Some((f, i.trim().parse().ok()?)))
+        .unwrap_or((note, 0));
+    let mut file = file.trim().trim_matches('"').to_owned();
+    // As in %ProgramFiles%\App\app.exe.
+    if let Some((var, rest)) = file.strip_prefix('%').and_then(|f| f.split_once('%'))
+        && let Ok(v) = std::env::var(var)
+    {
+        file = v + rest;
+    }
+    (file.into(), index)
+}
+
+/// Windows Installer writes `{12345678-9ABC-...}` with the first three groups backwards and the rest in swapped pairs.
+fn packed(id: &str) -> Option<String> {
+    let id = id.strip_prefix('{')?.strip_suffix('}')?;
+    let hex: Vec<char> = id.chars().filter(|&c| c != '-').collect();
+    if id.len() != 36 || hex.len() != 32 || !hex.iter().all(char::is_ascii_hexdigit) {
+        return None;
+    }
+    let (mut out, mut at) = (String::new(), 0);
+    for n in [8, 4, 4].into_iter().chain([2; 8]) {
+        out.extend(hex[at..at + n].iter().rev());
+        at += n;
+    }
+    Some(out)
 }
 
 pub fn aliases(app: &App) -> Vec<String> {
@@ -352,6 +417,28 @@ mod tests {
         }
         assert_eq!(names("Draw 2.1 (x64)"), ["draw21x64", "draw"]);
         assert!(approved(None) && approved(Some(&[2, 0])) && !approved(Some(&[3, 0])));
+    }
+
+    #[test]
+    fn icons() {
+        for (note, file, index) in [
+            (r#""C:\a, b\x.exe",1"#, r"C:\a, b\x.exe", 1),
+            (r"C:\a\x.exe,-101", r"C:\a\x.exe", -101),
+            (r"C:\a, b\x.ico", r"C:\a, b\x.ico", 0),
+        ] {
+            assert_eq!(icon_place(note), (file.into(), index), "{note}");
+        }
+        assert!(icon_place(r"%SystemRoot%\explorer.exe").0.is_file());
+        assert_eq!(
+            packed("{72DA9724-8BC0-4F73-9732-84F15DCAAECB}").unwrap(),
+            "4279AD270CB837F47923481FD5ACEABC"
+        );
+        assert_eq!(packed("Git_is1"), None);
+
+        let b = crate::win::icon(&icon_place(r"%SystemRoot%\explorer.exe").0, 0).unwrap();
+        let alpha: Vec<u8> = b[122..].chunks(4).map(|p| p[3]).collect();
+        assert!(b.starts_with(b"BM") && alpha.contains(&0) && alpha.contains(&255));
+        assert!(crate::win::icon(Path::new(r"C:\no such.exe"), 0).is_none());
     }
 
     #[test]
